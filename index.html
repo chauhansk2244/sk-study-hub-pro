@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyHub - Student Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="app-shell">
+
+        <!-- NAVBAR -->
+        <header class="navbar">
+
+            <button class="menu-toggle" id="menuToggle" aria-label="Open menu">
+                ☰
+            </button>
+
+            <div class="logo">
+                <img src="study.png" alt="StudyHub Logo">
+                <span class="brand-text" hidden>StudyHub</span>
+            </div>
+
+            <div class="searchInput">
+                <span>⌕</span>
+                <input
+                    type="search"
+                    id="globalSearch"
+                    placeholder="Search anything..."
+                >
+            </div>
+
+            <div class="nav-actions">
+
+                <button class="theme-btn" id="themeToggle">
+                    ◐ <span id="themeName">Purple</span>
+                </button>
+
+                <div class="profile">
+                    <span class="profile-avatar">SK</span>
+                    <span class="profile-name">Student</span>
+                </div>
+
+            </div>
+        </header>
+
+
+        <!-- MIDDLE SECTION -->
+        <section class="workspace" id="workspace">
+
+            <!-- BOX 1: SIDEBAR -->
+            <aside class="box1" id="sidebar">
+
+                <div class="sidebar-heading">
+                    <span>MAIN MENU</span>
+                </div>
+
+                <nav class="sidebar-menu">
+
+                    <button class="nav-item active" data-page="dashboard">
+                        <span class="nav-icon">⌂</span>
+                        Dashboard
+                    </button>
+
+                    <button class="nav-item" data-page="syllabus">
+                        <span class="nav-icon">▤</span>
+                        Syllabus
+                    </button>
+
+                    <button class="nav-item" data-page="notes">
+                        <span class="nav-icon">▧</span>
+                        Notes
+                    </button>
+
+                    <button class="nav-item" data-page="tasks">
+                        <span class="nav-icon">☑</span>
+                        Tasks
+                    </button>
+
+                    <button class="nav-item" data-page="timer">
+                        <span class="nav-icon">◷</span>
+                        Study Timer
+                    </button>
+
+                    <button class="nav-item" data-page="calendar">
+                        <span class="nav-icon">▦</span>
+                        Calendar
+                    </button>
+
+                    <button class="nav-item" data-page="revision">
+                        <span class="nav-icon">↻</span>
+                        Revision
+                    </button>
+
+                    <button class="nav-item" data-page="quiz">
+                        <span class="nav-icon">?</span>
+                        Quiz
+                    </button>
+
+                    <button class="nav-item" data-page="resources">
+                        <span class="nav-icon">▱</span>
+                        Resources
+                    </button>
+
+                    <button class="nav-item" data-page="progress">
+                        <span class="nav-icon">▥</span>
+                        Progress
+                    </button>
+
+                    <button class="nav-item" data-page="bookmark">
+                        <span class="nav-icon">☆</span>
+                        Bookmark
+                    </button>
+
+                    <button class="nav-item" data-page="settings">
+                        <span class="nav-icon">⚙</span>
+                        Settings
+                    </button>
+
+                </nav>
+
+                <div class="sidebar-bottom">
+                    <p>STUDYHUB PRO</p>
+                    <span>Learn • Practice • Grow</span>
+                </div>
+
+            </aside>
+
+
+            <!-- MOBILE SIDEBAR BACKDROP -->
+            <button
+                class="sidebar-backdrop"
+                id="sidebarBackdrop"
+                aria-label="Close sidebar">
+            </button>
+
+
+            <!-- BOX 2: MAIN CONTENT -->
+            <main class="box2" id="mainContent">
+
+                <div id="pageContent">
+                    <!-- JavaScript se pages load honge -->
+                </div>
+
+            </main>
+
+        </section>
+
+
+        <!-- FOOTER -->
+        <footer class="footer1">
+            <p>© 2026 StudyHub | All Rights Reserved</p>
+        </footer>
+
+    </div>
+
+    <!-- PDF.js Library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<!-- Main JavaScript -->
+<script src="StudyHub-news-dashboard-only.js"></script>
+
+</body>
+</html>
