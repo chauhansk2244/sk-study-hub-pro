@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>StudyHub - Student Dashboard</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="StudyHub_updated.css?v=20261212-buttons-fix">
 </head>
 
 <body>
@@ -151,16 +151,22 @@
 
         <!-- FOOTER -->
         <footer class="footer1">
-            <p>© 2026 StudyHub | All Rights Reserved</p>
+            <span>© 2026 StudyHub · All Rights Reserved</span>
+            <span class="footer-tagline">✦ Learn · Track · Grow</span>
         </footer>
 
     </div>
 
-    <!-- PDF.js Library -->
+    <!-- Firebase SDKs (compat build required by StudyHub authentication code) -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+<!-- PDF.js Library -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
 <!-- Main JavaScript -->
-<script src="StudyHub-news-dashboard-only.js"></script>
+<script src="StudyHub_fixed.js"></script>
 
 </body>
 </html>

@@ -128,7 +128,7 @@ async function initializeNotesDatabase() {
     notesReady = false;
 
     alert(
-      "Notes database open nahi ho paya. Browser storage permission check karo.",
+      "The notes database could not be opened. Check your browser storage permissions.",
     );
   }
 }
@@ -157,118 +157,7 @@ function formatNoteDate(date) {
 
 const SYLLABUS_STORAGE_KEY = "studyhub_syllabus_v1";
 
-const DEFAULT_SYLLABUS = [
-  {
-    id: "html",
-    name: "HTML",
-    description: "HyperText Markup Language",
-    topics: [
-      {
-        id: "html-1",
-        name: "HTML Structure",
-        completed: true,
-        subtopics: [
-          {
-            id: "html-1-1",
-            name: "DOCTYPE",
-            completed: true,
-          },
-          {
-            id: "html-1-2",
-            name: "Head and Body",
-            completed: true,
-          },
-        ],
-      },
-      {
-        id: "html-2",
-        name: "HTML Forms",
-        completed: false,
-        subtopics: [],
-      },
-    ],
-  },
-
-  {
-    id: "css",
-    name: "CSS",
-    description: "Cascading Style Sheets",
-    topics: [
-      {
-        id: "css-1",
-        name: "CSS Box Model",
-        completed: true,
-        subtopics: [],
-      },
-      {
-        id: "css-2",
-        name: "Flexbox",
-        completed: true,
-        subtopics: [],
-      },
-      {
-        id: "css-3",
-        name: "CSS Grid",
-        completed: false,
-        subtopics: [],
-      },
-    ],
-  },
-
-  {
-    id: "javascript",
-    name: "JavaScript",
-    description: "JavaScript Programming Language",
-    topics: [
-      {
-        id: "js-1",
-        name: "Variables and Data Types",
-        completed: true,
-        subtopics: [],
-      },
-      {
-        id: "js-2",
-        name: "Functions",
-        completed: true,
-        subtopics: [],
-      },
-      {
-        id: "js-3",
-        name: "DOM Manipulation",
-        completed: false,
-        subtopics: [],
-      },
-    ],
-  },
-
-  {
-    id: "react",
-    name: "React JS",
-    description: "Frontend JavaScript Library",
-    topics: [
-      {
-        id: "react-1",
-        name: "Components",
-        completed: false,
-        subtopics: [],
-      },
-    ],
-  },
-
-  {
-    id: "node",
-    name: "Node JS",
-    description: "Backend JavaScript Runtime",
-    topics: [
-      {
-        id: "node-1",
-        name: "Node JS Basics",
-        completed: false,
-        subtopics: [],
-      },
-    ],
-  },
-];
+const DEFAULT_SYLLABUS = [];
 
 // Load saved data
 
@@ -280,7 +169,13 @@ function loadSyllabusData() {
       const parsedData = JSON.parse(savedData);
 
       if (Array.isArray(parsedData)) {
-        return parsedData;
+        // Remove only the app's old demo subjects; keep anything the user created.
+        const demoSubjectIds = new Set(["html", "css", "javascript", "react", "node"]);
+        const cleanedData = parsedData.filter((subject) => !demoSubjectIds.has(String(subject?.id || "").toLowerCase()));
+        if (cleanedData.length !== parsedData.length) {
+          localStorage.setItem(SYLLABUS_STORAGE_KEY, JSON.stringify(cleanedData));
+        }
+        return cleanedData;
       }
     }
   } catch (error) {
@@ -304,7 +199,7 @@ function saveSyllabusData() {
   } catch (error) {
     console.error("Syllabus save error:", error);
 
-    alert("Data save nahi ho paya. Browser storage check karo.");
+    alert("Data could not be saved. Check your browser storage.");
 
     return false;
   }
@@ -679,7 +574,7 @@ const pages = {
 
                 <div class="stat-card" data-searchable>
                     <p>Total Tasks</p>
-                    <h2>5</h2>
+                    <h2 id="taskTotal">0</h2>
                 </div>
 
                 <div class="stat-card" data-searchable>
@@ -689,7 +584,7 @@ const pages = {
 
                 <div class="stat-card" data-searchable>
                     <p>Pending Tasks</p>
-                    <h2 id="pendingTasks">5</h2>
+                    <h2 id="pendingTasks">0</h2>
                 </div>
 
                 <div class="stat-card" data-searchable>
@@ -704,34 +599,7 @@ const pages = {
 
                 <h3 class="panel-title">Today's Tasks</h3>
 
-                <div class="task-list">
-
-                    <label class="task-row" data-searchable>
-                        <input type="checkbox" class="task-check">
-                        <span class="task-label">Complete JavaScript DOM</span>
-                    </label>
-
-                    <label class="task-row" data-searchable>
-                        <input type="checkbox" class="task-check">
-                        <span class="task-label">Practice 5 JavaScript problems</span>
-                    </label>
-
-                    <label class="task-row" data-searchable>
-                        <input type="checkbox" class="task-check">
-                        <span class="task-label">Study React Components</span>
-                    </label>
-
-                    <label class="task-row" data-searchable>
-                        <input type="checkbox" class="task-check">
-                        <span class="task-label">English Speaking Practice</span>
-                    </label>
-
-                    <label class="task-row" data-searchable>
-                        <input type="checkbox" class="task-check">
-                        <span class="task-label">Revise previous topics</span>
-                    </label>
-
-                </div>
+                <div class="task-list"></div>
 
             </div>
 
@@ -1188,10 +1056,70 @@ const pages = {
                             Green
                         </button>
 
-                        <button class="theme-option" data-theme-choice="light">
-                            Light
-                        </button>
+                        <button class="theme-option" data-theme-choice="light">Light</button>
+                        <button class="theme-option" data-theme-choice="orange">Sunset</button>
+                        <button class="theme-option" data-theme-choice="pink">Rose</button>
+                        <button class="theme-option" data-theme-choice="cyan">Ocean</button>
+                        <button class="theme-option" data-theme-choice="red">Ruby</button>
+                        <button class="theme-option" data-theme-choice="midnight">Midnight</button>
+                    </div>
 
+                    <div class="custom-theme-editor">
+                        <h4>Custom RGB Theme</h4>
+                        <p>Apna accent colour RGB values se set karein (0–255).</p>
+                        <div class="rgb-controls">
+                            <label>R <input id="customThemeR" type="number" min="0" max="255" value="168"></label>
+                            <label>G <input id="customThemeG" type="number" min="0" max="255" value="85"></label>
+                            <label>B <input id="customThemeB" type="number" min="0" max="255" value="247"></label>
+                            <label class="rgb-picker-label">Colour <input id="customThemeColorPicker" type="color" value="#a855f7" aria-label="Choose custom theme colour"></label>
+                            <button class="action-btn" id="applyCustomTheme" type="button">Apply RGB</button>
+                        </div>
+                        <small id="customThemePreview" aria-live="polite"><span class="rgb-preview-swatch" style="background:#a855f7"></span> Selected colour</small>
+                    </div>
+
+                    <div class="custom-appearance-editor">
+                        <h4>Background Customizer</h4>
+                        <p>Background ke liye solid colour ya advanced gradient banayein.</p>
+                        <div class="appearance-control-grid">
+                            <label>Background style <select id="customBgMode"><option value="gradient">Advanced Gradient</option><option value="solid">Solid Colour</option></select></label>
+                            <label>Gradient angle <input id="customBgAngle" type="number" min="0" max="360" value="135"></label>
+                            <label>Background colour 1 <input id="customBgColor1" type="color" value="#080516"></label>
+                            <label>Background colour 2 <input id="customBgColor2" type="color" value="#19233b"></label>
+                            <button class="action-btn" id="applyCustomBackground" type="button">Apply Background</button>
+                        </div>
+                        <div id="customBgPreview" class="appearance-live-preview">Background preview</div>
+                    </div>
+
+                    <div class="custom-appearance-editor">
+                        <h4>Text Colour Customizer</h4>
+                        <p>Text ka RGB colour select karein; preview turant dekhein.</p>
+                        <div class="appearance-control-grid">
+                            <label>Text colour <input id="customTextColor" type="color" value="#f1f5ff"></label>
+                            <label>R <input id="customTextR" type="number" min="0" max="255" value="241"></label>
+                            <label>G <input id="customTextG" type="number" min="0" max="255" value="245"></label>
+                            <label>B <input id="customTextB" type="number" min="0" max="255" value="255"></label>
+                            <button class="action-btn" id="applyCustomText" type="button">Apply Text Colour</button>
+                        </div>
+                        <div id="customTextPreview" class="appearance-live-preview text-live-preview">StudyHub Text Preview — Aa Bb 123</div>
+                    </div>
+                    <div class="custom-appearance-editor">
+                        <h4>Layout & Cards Background Customizer</h4>
+                        <p>Navbar, sidebar, main area aur sabhi cards ke background alag-alag set karein.</p>
+                        <div class="appearance-control-grid">
+                            <label>Navbar background <input id="customNavbarBg" type="color" value="#10172b"></label>
+                            <label>Sidebar background <input id="customSidebarBg" type="color" value="#10172b"></label>
+                            <label>Main box background <input id="customMainBg" type="color" value="#080516"></label>
+                            <label>All cards background <input id="customCardsBg" type="color" value="#19233b"></label>
+                            <button class="action-btn" id="applyLayoutBackgrounds" type="button">Apply Layout Colours</button>
+                        </div>
+                        <div class="appearance-live-preview layout-live-preview" id="layoutBgPreview">
+                            <span class="layout-preview-navbar">Navbar</span><span class="layout-preview-sidebar">Sidebar</span><span class="layout-preview-main">Main Box</span><span class="layout-preview-card">Cards</span>
+                        </div>
+                    </div>
+
+                    <div class="appearance-reset-row">
+                        <button class="action-btn" id="resetAppearance" type="button">Reset All Appearance</button>
+                        <small>Reset karne par theme, background aur text default ho jayenge.</small>
                     </div>
 
                 </div>
@@ -1291,7 +1219,7 @@ function renderSyllabusPage() {
                             >
 
                             <span class="topic-name">
-                                ${escapeHTML(subtopic.name)}
+                                <span class="topic-name-text">${escapeHTML(subtopic.name)}</span>
                             </span>
 
                         </label>
@@ -1343,7 +1271,7 @@ function renderSyllabusPage() {
                             >
 
                             <span class="topic-name">
-                                ${escapeHTML(topic.name)}
+                                <span class="topic-name-text">${escapeHTML(topic.name)}</span>
                             </span>
 
                         </label>
@@ -1660,7 +1588,7 @@ function renderNotesPage() {
 
       const preview = note.content
         ? note.content.slice(0, 130)
-        : "No description added.";
+        : (Array.isArray(note.writingPages) ? `Handwritten notebook • ${note.writingPages.length} pages` : "No description added.");
 
       return `
 
@@ -1786,12 +1714,15 @@ function renderNotesPage() {
                 NOTES MANAGEMENT
             </span>
 
-            <button
-                class="add-syllabus-btn"
-                type="button"
-                data-note-action="add">
-                + Add Notes
-            </button>
+            <div class="notes-toolbar-actions">
+                <button class="secondary-btn" type="button" data-note-action="write">✍️ Writing Pad</button>
+                <button
+                    class="add-syllabus-btn"
+                    type="button"
+                    data-note-action="add">
+                    + Add Notes
+                </button>
+            </div>
 
         </div>
 
@@ -2021,7 +1952,7 @@ function saveCalendarEvents() {
 
         console.error("Calendar save error:", error);
 
-        alert("Calendar data save nahi hua. Browser storage check karo.");
+        alert("Calendar data could not be saved. Check your browser storage.");
 
         return false;
 
@@ -2876,108 +2807,40 @@ function renderCalendarStudyTimetable() {
 // =====================================
 
 function getWeeklyStudyAnalytics() {
-
-    const today = new Date();
-
-    const start = getCalendarWeekStart(today);
-
-    const history = typeof studyTimerState !== "undefined" &&
-
-        studyTimerState.studyHistory
-
-            ? studyTimerState.studyHistory
-
-            : {};
-
-
-    const days = [];
-
-    let totalSeconds = 0;
-
-
-    for (let i = 0; i < 7; i++) {
-
-        const date = addCalendarDays(start, i);
-
-        const dateKey = getCalendarDateKey(date);
-
-
-        let seconds = Number(history[dateKey]) || 0;
-
-
-        // Backward compatibility for old timer data
-
-        if (
-
-            dateKey === getCalendarDateKey(today) &&
-
-            seconds === 0 &&
-
-            typeof studyTimerState !== "undefined"
-
-        ) {
-
-            seconds = Number(studyTimerState.todaySeconds) || 0;
-
-        }
-
-
-        seconds = Math.max(0, seconds);
-
-        totalSeconds += seconds;
-
-
-        days.push({
-
-            date: dateKey,
-
-            day: date.toLocaleDateString("en-IN", {
-                weekday: "short"
-            }),
-
-            seconds: seconds,
-
-            hours: seconds / 3600
-
-        });
-
-    }
-
-
-    const bestDay = [...days].sort(
-        (a, b) => b.seconds - a.seconds
-    )[0];
-
-
+    // Use the same rolling 7-day records as the Dashboard so both views match.
+    const recentDays = typeof getStudyHubRecentStudyDays === "function"
+        ? getStudyHubRecentStudyDays(7)
+        : [];
+    const days = recentDays.map(day => ({
+        date: day.key,
+        day: day.label,
+        seconds: Math.max(0, Number(day.seconds) || 0),
+        hours: Math.max(0, Number(day.seconds) || 0) / 3600
+    }));
+    const totalSeconds = days.reduce((sum, day) => sum + day.seconds, 0);
+    const bestDay = [...days].sort((a, b) => b.seconds - a.seconds)[0] || {
+        seconds: 0,
+        day: "—"
+    };
+    const dailyGoalHours = typeof window !== "undefined" &&
+        typeof window.getStudyHubDailyStudyGoalHours === "function"
+        ? window.getStudyHubDailyStudyGoalHours()
+        : 16;
+    const weeklyGoal = dailyGoalHours * 7 * 3600;
     const dailyAverage = totalSeconds / 7;
-
-    const weeklyGoal = 30 * 3600;
-
-    const goalPercent = Math.min(
-
-        100,
-
-        Math.round((totalSeconds / weeklyGoal) * 100)
-
-    );
-
+    const goalPercent = weeklyGoal > 0
+        ? Math.min(100, Math.round((totalSeconds / weeklyGoal) * 100))
+        : 0;
 
     return {
-
         days,
-
         totalSeconds,
-
         dailyAverage,
-
         bestDay,
-
         goalPercent,
-
-        weeklyGoal
-
+        weeklyGoal,
+        dailyGoalHours
     };
-
 }
 
 
@@ -2990,21 +2853,13 @@ function renderCalendarWeeklyChart() {
     const report = getWeeklyStudyAnalytics();
 
 
-    const maxHours = Math.max(
-
-        1,
-
-        ...report.days.map(day => day.hours)
-
-    );
-
+    const dailyGoalHours = Math.max(1, Number(report.dailyGoalHours) || 16);
 
     const columns = report.days.map(day => {
 
+        const dailyPercent = Math.min(100, (day.hours / dailyGoalHours) * 100);
         const barHeight = day.hours > 0
-
-            ? Math.max(4, (day.hours / maxHours) * 125)
-
+            ? Math.max(4, (dailyPercent / 100) * 125)
             : 3;
 
 
@@ -3120,7 +2975,7 @@ function renderCalendarWeeklyChart() {
                     </h2>
 
                     <small>
-                        30-hour weekly target
+                        ${report.dailyGoalHours}-hour daily × 7 = ${report.dailyGoalHours * 7}-hour weekly target
                     </small>
 
                 </div>
@@ -3154,7 +3009,7 @@ function renderCalendarWeeklyChart() {
 
             <div class="progress-info">
 
-                <span>Weekly Target Progress</span>
+                <span>Weekly Target Progress · ${formatStudyDuration(report.totalSeconds)} / ${formatStudyDuration(report.weeklyGoal)}</span>
 
                 <span>${report.goalPercent}%</span>
 
@@ -3790,7 +3645,7 @@ pageContent.addEventListener("submit", event => {
 
     if (eventId && !existingEvent) {
 
-        alert("Event nahi mila. Dobara try karo.");
+        alert("Event not found. Please try again.");
 
         return;
 
@@ -3844,7 +3699,7 @@ pageContent.addEventListener("submit", event => {
 
     if (!title || !date) {
 
-        alert("Event title aur date zaroori hain.");
+        alert("Event title and date are required.");
 
         return;
 
@@ -3857,7 +3712,7 @@ pageContent.addEventListener("submit", event => {
         startTime >= endTime
     ) {
 
-        alert("End time, Start time ke baad hona chahiye.");
+        alert("The end time must be later than the start time.");
 
         return;
 
@@ -4010,7 +3865,7 @@ async function enableCalendarNotifications() {
 
     if (!("Notification" in window)) {
 
-        alert("Is browser mein notifications supported nahi hain.");
+        alert("Notifications are not supported in this browser.");
 
         return;
 
@@ -4019,7 +3874,7 @@ async function enableCalendarNotifications() {
 
     if (Notification.permission === "granted") {
 
-        alert("Calendar reminders already enabled hain.");
+        alert("Calendar reminders are already enabled.");
 
         return;
 
@@ -4037,7 +3892,7 @@ async function enableCalendarNotifications() {
 
     else {
 
-        alert("Browser settings mein notification permission allow karo.");
+        alert("Allow notification permission in your browser settings.");
 
     }
 
@@ -4202,7 +4057,7 @@ function exportCalendarICS() {
 
     if (calendarEvents.length === 0) {
 
-        alert("Export karne ke liye koi event nahi hai.");
+        alert("There are no events to export.");
 
         return;
 
@@ -4457,11 +4312,11 @@ pageContent.addEventListener("click", async event => {
 
             const confirmed = confirm(
 
-                `Kya tum "${item.title}" event delete karna chahte ho?` +
+                `Are you sure you want to delete the event "${item.title}"?` +
 
                 (item.repeat !== "none"
 
-                    ? " Iski poori repeating series delete hogi."
+                    ? " The entire recurring series will be deleted."
 
                     : "")
 
@@ -4729,7 +4584,7 @@ pageContent.addEventListener("change", async (event) => {
         }
 
         if (importedEvents.length === 0) {
-            alert("Is ICS file mein import karne layak events nahi mile.");
+            alert("No importable events were found in this ICS file.");
             return;
         }
 
@@ -4741,7 +4596,7 @@ pageContent.addEventListener("change", async (event) => {
         );
 
         if (uniqueImportedEvents.length === 0) {
-            alert("Ye events pehle se Calendar mein maujood hain.");
+            alert("These events are already in your calendar.");
             return;
         }
 
@@ -4757,7 +4612,7 @@ pageContent.addEventListener("change", async (event) => {
     } catch (error) {
 
         console.error("Calendar import error:", error);
-        alert("ICS file import nahi ho payi. File format check karo.");
+        alert("The ICS file could not be imported. Check the file format.");
 
     } finally {
 
@@ -5038,7 +4893,7 @@ function renderDashboardPage() {
             <div class="progress-track"><div class="progress-fill" style="width:${syllabus.percent}%"></div></div>
         </div>
 
-        <div class="content-grid">
+        <div class="content-grid dashboard-lower-grid">
             <div class="panel"><div class="calendar-heading-row"><h3 class="panel-title">Upcoming</h3><button class="action-btn" type="button" data-dashboard-go="calendar">Open Calendar</button></div><div class="item-list">${upcomingRows}</div></div>
             <div class="panel"><div class="calendar-heading-row"><h3 class="panel-title">Recently Updated Notes</h3><button class="action-btn" type="button" data-dashboard-go="notes">Open Notes</button></div><div class="item-list">${notesRows}</div></div>
         </div>
@@ -5253,7 +5108,7 @@ function renderQuizSession() {
             <h3 class="panel-title">${escapeHTML(question.q)}</h3>
             <div id="quizOptions">${options}</div>
             ${quizState.answered ? `
-                <p class="quiz-feedback">${quizState.selectedIndex === question.answer ? "Correct answer! " : "Not quite. "}${escapeHTML(question.explain)}</p>
+                <p class="quiz-feedback ${quizState.selectedIndex === question.answer ? "correct" : "wrong"}">${quizState.selectedIndex === question.answer ? "Correct answer! " : "Wrong answer! "}${escapeHTML(question.explain)}</p>
                 <button class="primary-btn" type="button" data-quiz-action="next">${quizState.index === quizState.questions.length - 1 ? "Show Result" : "Next Question"}</button>
             ` : `<p class="page-subtitle">Ek option choose karo. Answer select karne ke baad explanation show hoga.</p>`}
         </div>
@@ -5332,12 +5187,12 @@ const STUDYHUB_DEFAULT_RESOURCES = [
 const STUDYHUB_CUSTOM_RESOURCES_KEY = "studyhub_custom_video_resources_v1";
 let customVideoResources = readStudyHubStorage(STUDYHUB_CUSTOM_RESOURCES_KEY, []);
 if (!Array.isArray(customVideoResources)) customVideoResources = [];
-let STUDYHUB_RESOURCES = [...STUDYHUB_DEFAULT_RESOURCES, ...customVideoResources];
+let STUDYHUB_RESOURCES = [...customVideoResources];
 let editingCustomVideoId = null;
 
 function saveCustomVideoResources() {
     const saved = writeStudyHubStorage(STUDYHUB_CUSTOM_RESOURCES_KEY, customVideoResources);
-    if (saved) STUDYHUB_RESOURCES = [...STUDYHUB_DEFAULT_RESOURCES, ...customVideoResources];
+    if (saved) STUDYHUB_RESOURCES = [...customVideoResources];
     return saved;
 }
 
@@ -5687,10 +5542,8 @@ function renderPage(pageName) {
   if (menuToggle) menuToggle.setAttribute("aria-label", "Toggle sidebar navigation");
   if (themeToggle) themeToggle.setAttribute("aria-label", `Change color theme. Current theme: ${currentTheme}`);
 
-  // Close mobile sidebar
-
-  workspace?.classList.remove("sidebar-open");
-  if (menuToggle) menuToggle.setAttribute("aria-expanded", "false");
+  // Sidebar stays open during background/cloud re-renders.
+  // It is closed explicitly when the user selects a navigation item.
 
   // Update settings theme selection
 
@@ -5717,6 +5570,8 @@ navItems.forEach((item) => {
     if (!pages[pageName]) return;
     if (item.tagName === "A") event.preventDefault();
     renderPage(pageName);
+    workspace?.classList.remove("sidebar-open");
+    menuToggle?.setAttribute("aria-expanded", "false");
   });
 });
 
@@ -5725,9 +5580,14 @@ navItems.forEach((item) => {
 // =====================================
 
 if (menuToggle && workspace) {
+  menuToggle.setAttribute("type", "button");
   menuToggle.setAttribute("aria-expanded", "false");
-  menuToggle.addEventListener("click", () => {
-    const isOpen = workspace.classList.toggle("sidebar-open");
+  menuToggle.addEventListener("click", (event) => {
+    // Keep this click away from any parent navigation/click handlers.
+    event.preventDefault();
+    event.stopPropagation();
+    const isOpen = !workspace.classList.contains("sidebar-open");
+    workspace.classList.toggle("sidebar-open", isOpen);
     menuToggle.setAttribute("aria-expanded", String(isOpen));
   });
 }
@@ -5774,7 +5634,7 @@ if (globalSearch) globalSearch.addEventListener("input", () => {
 // THEME SYSTEM
 // =====================================
 
-const themes = ["purple", "blue", "green", "light"];
+const themes = ["purple", "blue", "green", "light", "orange", "pink", "cyan", "red", "midnight", "custom"];
 
 let currentTheme = "purple";
 
@@ -5785,11 +5645,34 @@ function applyTheme(theme) {
   if (!themes.includes(theme)) return;
 
   currentTheme = theme;
-
   document.documentElement.dataset.theme = theme;
+
+  // Keep the logo tint aligned with the active accent theme.
+  const logoHueByTheme = { purple: "0deg", blue: "55deg", green: "105deg", light: "0deg", orange: "155deg", pink: "315deg", cyan: "75deg", red: "270deg", midnight: "35deg", custom: "0deg" };
+  document.documentElement.style.setProperty("--logo-hue", logoHueByTheme[theme] || "0deg");
+
+  if (theme === "custom") {
+    let rgb = { r: 168, g: 85, b: 247 };
+    try { rgb = JSON.parse(localStorage.getItem("studyhub_custom_rgb_v1") || "null") || rgb; } catch (_) {}
+    const clamp = (value) => Math.max(0, Math.min(255, Number(value) || 0));
+    const r = clamp(rgb.r), g = clamp(rgb.g), b = clamp(rgb.b);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+    let hue = 0;
+    if (delta) {
+      if (max === r) hue = 60 * (((g - b) / delta) % 6);
+      else if (max === g) hue = 60 * ((b - r) / delta + 2);
+      else hue = 60 * ((r - g) / delta + 4);
+    }
+    document.documentElement.style.setProperty("--logo-hue", `${(hue + 360) % 360}deg`);
+    document.documentElement.style.setProperty("--accent", `rgb(${r}, ${g}, ${b})`);
+    document.documentElement.style.setProperty("--accent2", `rgb(${Math.round(r*.72)}, ${Math.round(g*.72)}, ${Math.round(b*.72)})`);
+    document.documentElement.style.setProperty("--accent-soft", `rgba(${r}, ${g}, ${b}, .14)`);
+  } else {
+    ["--accent", "--accent2", "--accent-soft"].forEach((name) => document.documentElement.style.removeProperty(name));
+  }
   if (themeToggle) themeToggle.setAttribute("aria-label", `Change color theme. Current theme: ${theme}`);
 
-  if (themeName) themeName.textContent = theme.charAt(0).toUpperCase() + theme.slice(1);
+  if (themeName) themeName.textContent = theme === "custom" ? "" : theme.charAt(0).toUpperCase() + theme.slice(1);
 
   try { localStorage.setItem("studyhub_theme_v1", theme); } catch (error) { console.warn("Theme preference could not be saved:", error); }
   updateThemeButtons();
@@ -5819,6 +5702,180 @@ pageContent.addEventListener("click", (event) => {
   }
 });
 
+// Custom RGB theme controls
+function updateCustomColourPreview() {
+  const values = ["customThemeR", "customThemeG", "customThemeB"].map((id) => {
+    const input = document.getElementById(id);
+    return Math.max(0, Math.min(255, Number(input?.value ?? 0)));
+  });
+  const hex = "#" + values.map((value) => value.toString(16).padStart(2, "0")).join("");
+  const picker = document.getElementById("customThemeColorPicker");
+  if (picker) picker.value = hex;
+  const swatch = document.querySelector("#customThemePreview .rgb-preview-swatch");
+  if (swatch) swatch.style.backgroundColor = hex;
+}
+
+document.addEventListener("fullscreenchange", () => {
+  const modal = document.querySelector(".writing-pad-modal");
+  const overlay = document.querySelector(".writing-pad-overlay");
+  const button = document.querySelector('[data-writing-action="fullscreen"]');
+  const active = !!modal && document.fullscreenElement === modal;
+  modal?.classList.toggle("writing-pad-fullscreen", active);
+  overlay?.classList.toggle("writing-pad-fullscreen-overlay", active);
+  if (button) { button.textContent = active ? "⤢" : "⛶"; button.title = active ? "Exit full screen" : "Full screen"; }
+});
+
+pageContent.addEventListener("input", (event) => {
+  if (event.target.matches("#customThemeR, #customThemeG, #customThemeB")) updateCustomColourPreview();
+  if (event.target.matches("#customThemeColorPicker")) {
+    const hex = event.target.value;
+    const rgb = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
+    ["customThemeR", "customThemeG", "customThemeB"].forEach((id, index) => {
+      const input = document.getElementById(id);
+      if (input) input.value = rgb[index];
+    });
+    const swatch = document.querySelector("#customThemePreview .rgb-preview-swatch");
+    if (swatch) swatch.style.backgroundColor = hex;
+  }
+});
+
+pageContent.addEventListener("click", (event) => {
+  if (!event.target.closest("#applyCustomTheme")) return;
+  const values = ["customThemeR", "customThemeG", "customThemeB"].map((id) => {
+    const input = document.getElementById(id);
+    return Math.max(0, Math.min(255, Number(input?.value ?? 0)));
+  });
+  const rgb = { r: values[0], g: values[1], b: values[2] };
+  try { localStorage.setItem("studyhub_custom_rgb_v1", JSON.stringify(rgb)); } catch (error) { console.warn("Custom theme could not be saved:", error); }
+  applyTheme("custom");
+});
+
+// Custom background and text appearance controls
+const APPEARANCE_DEFAULTS = { bgMode: "gradient", bg1: "#080516", bg2: "#19233b", angle: 135, text: "#f1f5ff", navbar: "#10172b", sidebar: "#10172b", main: "#080516", cards: "#19233b" };
+function setRgbInputs(prefix, hex) {
+  const value = hex.replace("#", "");
+  const rgb = [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16));
+  [`${prefix}R`, `${prefix}G`, `${prefix}B`].forEach((id, i) => { const el = document.getElementById(id); if (el) el.value = rgb[i]; });
+}
+function getRgbHex(prefix) {
+  const rgb = [`${prefix}R`, `${prefix}G`, `${prefix}B`].map((id) => Math.max(0, Math.min(255, Number(document.getElementById(id)?.value ?? 0))));
+  return "#" + rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+function makeBackgroundValue(mode, first, second, angle) {
+  return mode === "solid" ? first : `linear-gradient(${Math.max(0, Math.min(360, Number(angle) || 0))}deg, ${first}, ${second})`;
+}
+function applyCustomBackground(save = true) {
+  const mode = document.getElementById("customBgMode")?.value || APPEARANCE_DEFAULTS.bgMode;
+  const first = document.getElementById("customBgColor1")?.value || APPEARANCE_DEFAULTS.bg1;
+  const second = document.getElementById("customBgColor2")?.value || APPEARANCE_DEFAULTS.bg2;
+  const angle = Math.max(0, Math.min(360, Number(document.getElementById("customBgAngle")?.value ?? APPEARANCE_DEFAULTS.angle)));
+  const background = makeBackgroundValue(mode, first, second, angle);
+  document.documentElement.style.setProperty("--bg", background);
+  document.body.style.background = background;
+  const preview = document.getElementById("customBgPreview"); if (preview) preview.style.background = background;
+  if (save) { try { localStorage.setItem("studyhub_custom_background_v1", JSON.stringify({ mode, first, second, angle })); } catch (e) { console.warn(e); } }
+}
+function applyCustomText(save = true) {
+  const hex = document.getElementById("customTextColor")?.value || getRgbHex("customText");
+  document.documentElement.style.setProperty("--text", hex);
+  const preview = document.getElementById("customTextPreview"); if (preview) preview.style.color = hex;
+  if (save) { try { localStorage.setItem("studyhub_custom_text_v1", hex); } catch (e) { console.warn(e); } }
+}
+function applyLayoutBackgrounds(save = true) {
+  const values = {
+    navbar: document.getElementById("customNavbarBg")?.value || APPEARANCE_DEFAULTS.navbar,
+    sidebar: document.getElementById("customSidebarBg")?.value || APPEARANCE_DEFAULTS.sidebar,
+    main: document.getElementById("customMainBg")?.value || APPEARANCE_DEFAULTS.main,
+    cards: document.getElementById("customCardsBg")?.value || APPEARANCE_DEFAULTS.cards
+  };
+  const root = document.documentElement;
+  root.style.setProperty("--custom-navbar-bg", values.navbar);
+  root.style.setProperty("--custom-sidebar-bg", values.sidebar);
+  root.style.setProperty("--custom-main-bg", values.main);
+  root.style.setProperty("--custom-cards-bg", values.cards);
+  const preview = document.getElementById("layoutBgPreview");
+  if (preview) {
+    preview.querySelector(".layout-preview-navbar").style.background = values.navbar;
+    preview.querySelector(".layout-preview-sidebar").style.background = values.sidebar;
+    preview.querySelector(".layout-preview-main").style.background = values.main;
+    preview.querySelector(".layout-preview-card").style.background = values.cards;
+  }
+  if (save) { try { localStorage.setItem("studyhub_custom_layout_backgrounds_v1", JSON.stringify(values)); } catch (e) { console.warn(e); } }
+}
+function restoreAppearanceControls() {
+  try {
+    const bg = JSON.parse(localStorage.getItem("studyhub_custom_background_v1") || "null");
+    if (bg) {
+      const mode = document.getElementById("customBgMode"); if (mode) mode.value = bg.mode || APPEARANCE_DEFAULTS.bgMode;
+      const c1 = document.getElementById("customBgColor1"); if (c1) c1.value = bg.first || APPEARANCE_DEFAULTS.bg1;
+      const c2 = document.getElementById("customBgColor2"); if (c2) c2.value = bg.second || APPEARANCE_DEFAULTS.bg2;
+      const angle = document.getElementById("customBgAngle"); if (angle) angle.value = bg.angle ?? APPEARANCE_DEFAULTS.angle;
+      const preview = document.getElementById("customBgPreview"); if (preview) preview.style.background = makeBackgroundValue(bg.mode, bg.first, bg.second, bg.angle);
+    }
+    const savedLayouts = JSON.parse(localStorage.getItem("studyhub_custom_layout_backgrounds_v1") || "null");
+    if (savedLayouts) {
+      [["customNavbarBg", savedLayouts.navbar], ["customSidebarBg", savedLayouts.sidebar], ["customMainBg", savedLayouts.main], ["customCardsBg", savedLayouts.cards]].forEach(([id, value]) => { const el = document.getElementById(id); if (el && value) el.value = value; });
+      applyLayoutBackgrounds(false);
+    }
+    const savedText = localStorage.getItem("studyhub_custom_text_v1");
+    if (savedText) {
+      const picker = document.getElementById("customTextColor"); if (picker) picker.value = savedText;
+      setRgbInputs("customText", savedText);
+      const preview = document.getElementById("customTextPreview"); if (preview) preview.style.color = savedText;
+    }
+  } catch (e) { console.warn("Appearance preferences could not be loaded:", e); }
+}
+document.addEventListener("fullscreenchange", () => {
+  const modal = document.querySelector(".writing-pad-modal");
+  const overlay = document.querySelector(".writing-pad-overlay");
+  const button = document.querySelector('[data-writing-action="fullscreen"]');
+  const active = !!modal && document.fullscreenElement === modal;
+  modal?.classList.toggle("writing-pad-fullscreen", active);
+  overlay?.classList.toggle("writing-pad-fullscreen-overlay", active);
+  if (button) { button.textContent = active ? "⤢" : "⛶"; button.title = active ? "Exit full screen" : "Full screen"; }
+});
+
+pageContent.addEventListener("input", (event) => {
+  if (event.target.matches("#customTextColor")) {
+    setRgbInputs("customText", event.target.value);
+    const preview = document.getElementById("customTextPreview"); if (preview) preview.style.color = event.target.value;
+  }
+  if (event.target.matches("#customTextR, #customTextG, #customTextB")) {
+    const hex = getRgbHex("customText");
+    const picker = document.getElementById("customTextColor"); if (picker) picker.value = hex;
+    const preview = document.getElementById("customTextPreview"); if (preview) preview.style.color = hex;
+  }
+  if (event.target.matches("#customNavbarBg, #customSidebarBg, #customMainBg, #customCardsBg")) applyLayoutBackgrounds(false);
+  if (event.target.matches("#customBgColor1, #customBgColor2, #customBgMode, #customBgAngle")) {
+    const mode = document.getElementById("customBgMode")?.value || "gradient";
+    const first = document.getElementById("customBgColor1")?.value || APPEARANCE_DEFAULTS.bg1;
+    const second = document.getElementById("customBgColor2")?.value || APPEARANCE_DEFAULTS.bg2;
+    const angle = document.getElementById("customBgAngle")?.value || 135;
+    const preview = document.getElementById("customBgPreview"); if (preview) preview.style.background = makeBackgroundValue(mode, first, second, angle);
+  }
+});
+pageContent.addEventListener("click", (event) => {
+  if (event.target.closest("#applyCustomBackground")) applyCustomBackground(true);
+  if (event.target.closest("#applyCustomText")) applyCustomText(true);
+  if (event.target.closest("#applyLayoutBackgrounds")) applyLayoutBackgrounds(true);
+  if (event.target.closest("#resetAppearance")) {
+    ["studyhub_theme_v1", "studyhub_custom_rgb_v1", "studyhub_custom_background_v1", "studyhub_custom_text_v1", "studyhub_custom_layout_backgrounds_v1"].forEach((key) => { try { localStorage.removeItem(key); } catch (_) {} });
+    ["--accent", "--accent2", "--accent-soft", "--bg", "--text", "--custom-navbar-bg", "--custom-sidebar-bg", "--custom-main-bg", "--custom-cards-bg"].forEach((name) => document.documentElement.style.removeProperty(name));
+    document.body.style.removeProperty("background");
+    applyTheme("purple");
+    const bgMode = document.getElementById("customBgMode"); if (bgMode) bgMode.value = APPEARANCE_DEFAULTS.bgMode;
+    const bg1 = document.getElementById("customBgColor1"); if (bg1) bg1.value = APPEARANCE_DEFAULTS.bg1;
+    const bg2 = document.getElementById("customBgColor2"); if (bg2) bg2.value = APPEARANCE_DEFAULTS.bg2;
+    const angle = document.getElementById("customBgAngle"); if (angle) angle.value = APPEARANCE_DEFAULTS.angle;
+    [["customNavbarBg", APPEARANCE_DEFAULTS.navbar], ["customSidebarBg", APPEARANCE_DEFAULTS.sidebar], ["customMainBg", APPEARANCE_DEFAULTS.main], ["customCardsBg", APPEARANCE_DEFAULTS.cards]].forEach(([id, value]) => { const el = document.getElementById(id); if (el) el.value = value; });
+    const layoutPreview = document.getElementById("layoutBgPreview"); if (layoutPreview) { layoutPreview.querySelector(".layout-preview-navbar").style.background = APPEARANCE_DEFAULTS.navbar; layoutPreview.querySelector(".layout-preview-sidebar").style.background = APPEARANCE_DEFAULTS.sidebar; layoutPreview.querySelector(".layout-preview-main").style.background = APPEARANCE_DEFAULTS.main; layoutPreview.querySelector(".layout-preview-card").style.background = APPEARANCE_DEFAULTS.cards; }
+    const textPicker = document.getElementById("customTextColor"); if (textPicker) textPicker.value = APPEARANCE_DEFAULTS.text;
+    setRgbInputs("customText", APPEARANCE_DEFAULTS.text);
+    const bgPreview = document.getElementById("customBgPreview"); if (bgPreview) bgPreview.style.background = makeBackgroundValue(APPEARANCE_DEFAULTS.bgMode, APPEARANCE_DEFAULTS.bg1, APPEARANCE_DEFAULTS.bg2, APPEARANCE_DEFAULTS.angle);
+    const textPreview = document.getElementById("customTextPreview"); if (textPreview) textPreview.style.color = APPEARANCE_DEFAULTS.text;
+  }
+});
+
 // =====================================
 // TASK CHECKBOX SYSTEM
 // =====================================
@@ -5832,64 +5889,7 @@ pageContent.addEventListener("click", (event) => {
 
 const TASK_STORAGE_KEY = "studyhub_tasks_v1";
 
-const DEFAULT_TASKS = [
-
-    {
-        id: "task-demo-1",
-        title: "Complete JavaScript DOM",
-        description: "Practice DOM manipulation and event listeners.",
-        category: "Study",
-        priority: "high",
-        dueDate: "",
-        completed: false,
-        createdAt: new Date().toISOString()
-    },
-
-    {
-        id: "task-demo-2",
-        title: "Practice JavaScript Problems",
-        description: "Solve five JavaScript programming problems.",
-        category: "Practice",
-        priority: "high",
-        dueDate: "",
-        completed: false,
-        createdAt: new Date().toISOString()
-    },
-
-    {
-        id: "task-demo-3",
-        title: "Study React Components",
-        description: "Learn functional components and props.",
-        category: "Study",
-        priority: "medium",
-        dueDate: "",
-        completed: false,
-        createdAt: new Date().toISOString()
-    },
-
-    {
-        id: "task-demo-4",
-        title: "English Speaking Practice",
-        description: "Practice spoken English for 1 hour.",
-        category: "Personal",
-        priority: "low",
-        dueDate: "",
-        completed: false,
-        createdAt: new Date().toISOString()
-    },
-
-    {
-        id: "task-demo-5",
-        title: "Revise Previous Topics",
-        description: "Revise previously completed topics.",
-        category: "Revision",
-        priority: "medium",
-        dueDate: "",
-        completed: true,
-        createdAt: new Date().toISOString()
-    }
-
-];
+const DEFAULT_TASKS = [];
 
 
 // LOAD TASKS
@@ -5905,7 +5905,14 @@ function loadTaskData() {
             const parsed = JSON.parse(savedTasks);
 
             if (Array.isArray(parsed)) {
-                return parsed;
+                const demoTaskIds = new Set([
+                    "task-demo-1", "task-demo-2", "task-demo-3", "task-demo-4", "task-demo-5"
+                ]);
+                const cleanedTasks = parsed.filter((task) => !demoTaskIds.has(String(task?.id || "")));
+                if (cleanedTasks.length !== parsed.length) {
+                    localStorage.setItem(TASK_STORAGE_KEY, JSON.stringify(cleanedTasks));
+                }
+                return cleanedTasks;
             }
 
         }
@@ -5954,7 +5961,7 @@ function saveTaskData() {
 
         console.error("Task saving error:", error);
 
-        alert("Task save nahi ho paya. Browser storage check karo.");
+        alert("The task could not be saved. Check your browser storage.");
 
         return false;
 
@@ -6817,7 +6824,7 @@ pageContent.addEventListener("click", event => {
         if (!task) return;
 
 
-        if (!confirm(`Kya tum "${task.title}" task delete karna chahte ho?`)) {
+        if (!confirm(`Are you sure you want to delete the task "${task.title}"?`)) {
             return;
         }
 
@@ -6877,7 +6884,7 @@ pageContent.addEventListener("submit", event => {
 
     if (taskId && !existingTask) {
 
-        alert("Task nahi mila. Page refresh karke dobara try karo.");
+        alert("Task not found. Refresh the page and try again.");
 
         return;
 
@@ -6907,7 +6914,7 @@ pageContent.addEventListener("submit", event => {
 
     if (!title) {
 
-        alert("Task title zaroori hai.");
+        alert("A task title is required.");
 
         return;
 
@@ -7676,9 +7683,6 @@ function renderTimerPage() {
                         </button>
 
 
-                        <small>
-                            Custom timer: Enter 1 to 600 minutes.
-                        </small>
 
 
                     </div>
@@ -8424,7 +8428,7 @@ function applyCustomStudyTimer() {
 
     ) {
 
-        alert("1 se 600 minutes ke beech time enter karo.");
+        alert("Enter a time between 1 and 600 minutes.");
 
         return;
 
@@ -9031,12 +9035,18 @@ pageContent.addEventListener("click", (event) => {
   // ADD SUBJECT
 
   if (action === "add-subject") {
+    event.preventDefault();
+    event.stopPropagation();
     openSubjectModal();
+    return;
   }
 
   // EDIT SUBJECT
   else if (action === "edit-subject") {
+    event.preventDefault();
+    event.stopPropagation();
     openSubjectModal(subjectId);
+    return;
   }
 
   // DELETE SUBJECT
@@ -9046,7 +9056,7 @@ pageContent.addEventListener("click", (event) => {
     if (!subject) return;
 
     const confirmed = confirm(
-      `Kya tum "${subject.name}" syllabus delete karna chahte ho? Iske saare topics aur subtopics bhi delete ho jayenge.`,
+      `Are you sure you want to delete the syllabus "${subject.name}"? All of its topics and subtopics will also be deleted.`,
     );
 
     if (!confirmed) return;
@@ -9077,7 +9087,7 @@ pageContent.addEventListener("click", (event) => {
     if (!subject || !topic) return;
 
     const confirmed = confirm(
-      `Kya tum "${topic.name}" topic delete karna chahte ho?`,
+      `Are you sure you want to delete the topic "${topic.name}"?`,
     );
 
     if (!confirmed) return;
@@ -9112,7 +9122,7 @@ pageContent.addEventListener("click", (event) => {
     if (!subtopic) return;
 
     const confirmed = confirm(
-      `Kya tum "${subtopic.name}" subtopic delete karna chahte ho?`,
+      `Are you sure you want to delete the subtopic "${subtopic.name}"?`,
     );
 
     if (!confirmed) return;
@@ -9154,7 +9164,7 @@ pageContent.addEventListener("submit", (event) => {
   const description = String(formData.get("description") || "").trim();
 
   if (!name) {
-    alert("Name field khali nahi ho sakta.");
+    alert("The name field cannot be empty.");
 
     return;
   }
@@ -9519,6 +9529,8 @@ function openNoteDetails(noteId) {
                   note.content || "No text content available.",
                 )}</div>
 
+                ${Array.isArray(note.writingPages) ? `<div class="saved-writing-pages">${note.writingPages.map((src, i) => `<div class="saved-writing-page"><small>Page ${i + 1}</small><img src="${src}" alt="Handwritten page ${i + 1}"></div>`).join("")}</div>` : ""}
+
 
                 ${
                   note.pdfBlob
@@ -9564,6 +9576,308 @@ function openNoteDetails(noteId) {
 }
 
 // =====================================
+// STUDYHUB MULTI-PAGE WRITING PAD
+// =====================================
+let studyHubWritingPages = [];
+let studyHubWritingUndo = [];
+let studyHubWritingTool = "pen";
+let studyHubWritingColor = "#172033";
+let studyHubWritingSize = 3;
+let studyHubWritingTitle = "My Handwritten Notes";
+let studyHubWritingPageStyle = "ruled";
+let studyHubWritingPageTheme = "light";
+let studyHubWritingActivePage = 0;
+
+function openStudyHubWritingPad() {
+  const root = document.getElementById("notesModalRoot");
+  if (!root) return;
+  studyHubWritingPages = [];
+  studyHubWritingUndo = [];
+  studyHubWritingTool = "pen";
+  studyHubWritingColor = "#172033";
+  studyHubWritingSize = 3;
+  studyHubWritingPageStyle = "ruled";
+  studyHubWritingPageTheme = "light";
+  studyHubWritingActivePage = 0;
+  root.innerHTML = `
+    <div class="modal-overlay writing-pad-overlay">
+      <section class="writing-pad-modal" role="dialog" aria-modal="true" aria-label="Writing Pad">
+        <header class="writing-pad-header">
+          <div><h2>✍️ Writing Pad</h2><p>Write, scroll through pages and save your notebook as PDF.</p></div>
+          <div class="writing-header-actions"><button type="button" class="writing-tool writing-tools-toggle" data-writing-action="toggle-tools" aria-expanded="true" title="Hide tools">Hide tools</button><button type="button" class="writing-tool" data-writing-action="fullscreen" title="Full screen" aria-label="Full screen">⛶</button><button type="button" class="modal-close" data-writing-action="close">×</button></div>
+        </header>
+        <div class="writing-pad-tools">
+          <input id="writingNoteTitle" type="text" maxlength="100" value="My Handwritten Notes" aria-label="Notebook title">
+          <button type="button" class="writing-tool active" data-writing-tool="pen">✏️ Pen</button>
+          <button type="button" class="writing-tool" data-writing-tool="highlighter">🖍️ Highlight</button>
+          <button type="button" class="writing-tool" data-writing-tool="eraser">🧽 Eraser</button>
+          <label class="writing-color-label">Colour <input type="color" id="writingPenColor" value="${studyHubWritingColor}"></label>
+          <label class="writing-size-label">Size <input type="range" id="writingPenSize" min="1" max="18" value="3"></label>
+          <label class="writing-page-style-label">Style <select id="writingPageStyle"><option value="ruled">Ruled</option><option value="plain">Plain</option><option value="grid">Grid</option><option value="dotted">Dotted</option></select></label>
+          <label class="writing-page-style-label">Page colour <select id="writingPageTheme"><option value="light">White</option><option value="dark">Dark</option></select></label>
+          <button type="button" class="writing-tool" data-writing-action="undo">↶ Undo</button>
+          <button type="button" class="writing-tool" data-writing-action="clear">Clear page</button>
+          <button type="button" class="writing-tool" data-writing-action="add-page">＋ Add page</button>
+        </div>
+        <div class="writing-pages-scroll" id="writingPagesScroll" aria-label="Notebook pages"></div>
+        <footer class="writing-pad-footer">
+          <div class="writing-page-navigation"><button type="button" class="writing-tool" data-writing-action="previous-page" aria-label="Previous page">← Previous</button><span id="writingPageCount">Page 1 / 1</span><button type="button" class="writing-tool" data-writing-action="next-page" aria-label="Next page">Next →</button></div>
+          <span>Swipe or use Previous / Next</span>
+          <div><button type="button" class="secondary-btn" data-writing-action="close">Cancel</button>
+          <button type="button" class="secondary-btn" data-writing-action="pdf">⬇ Save PDF</button>
+          <button type="button" class="primary-btn" data-writing-action="save">Save Notebook</button></div>
+        </footer>
+      </section>
+    </div>`;
+  addStudyHubWritingPage();
+  const holder = document.getElementById("writingPagesScroll");
+  holder?.addEventListener("scroll", () => {
+    if (!studyHubWritingPages.length) return;
+    const center = holder.scrollLeft + holder.clientWidth / 2;
+    let nearest = 0, distance = Infinity;
+    studyHubWritingPages.forEach(({page}, index) => {
+      const pageCenter = page.offsetLeft + page.offsetWidth / 2;
+      const delta = Math.abs(center - pageCenter);
+      if (delta < distance) { distance = delta; nearest = index; }
+    });
+    studyHubWritingActivePage = nearest;
+    updateStudyHubWritingPageNavigation();
+  }, {passive:true});
+}
+
+function addStudyHubWritingPage() {
+  const holder = document.getElementById("writingPagesScroll");
+  if (!holder) return;
+  const pageNo = studyHubWritingPages.length + 1;
+  const page = document.createElement("section");
+  page.className = `writing-paper-page writing-style-${studyHubWritingPageStyle} writing-theme-${studyHubWritingPageTheme}`;
+  page.innerHTML = `<div class="writing-paper-heading"><span class="writing-page-title">${escapeHTML(studyHubWritingTitle)}</span><span>Page ${pageNo}</span></div><canvas class="writing-paper-canvas" width="900" height="1120" aria-label="Writing page ${pageNo}"></canvas>`;
+  holder.appendChild(page);
+  const canvas = page.querySelector("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  studyHubWritingPages.push({canvas, page});
+  studyHubWritingUndo.push([]);
+  bindStudyHubWritingCanvas(canvas, ctx, pageNo - 1);
+  const count = document.getElementById("writingPageCount");
+  studyHubWritingActivePage = pageNo - 1;
+  updateStudyHubWritingPageNavigation();
+  requestAnimationFrame(() => holder.scrollTo({left: page.offsetLeft - holder.offsetLeft, behavior:"smooth"}));
+}
+
+function updateStudyHubWritingPageNavigation() {
+  const count = document.getElementById("writingPageCount");
+  const previous = document.querySelector('[data-writing-action="previous-page"]');
+  const next = document.querySelector('[data-writing-action="next-page"]');
+  if (count) count.textContent = `Page ${studyHubWritingActivePage + 1} / ${studyHubWritingPages.length}`;
+  if (previous) previous.disabled = studyHubWritingActivePage <= 0;
+  if (next) next.disabled = studyHubWritingActivePage >= studyHubWritingPages.length - 1;
+}
+
+function goToStudyHubWritingPage(index) {
+  const holder = document.getElementById("writingPagesScroll");
+  const target = studyHubWritingPages[index]?.page;
+  if (!holder || !target) return;
+  studyHubWritingActivePage = Math.max(0, Math.min(index, studyHubWritingPages.length - 1));
+  holder.scrollTo({left: target.offsetLeft - holder.offsetLeft, behavior: "smooth"});
+  updateStudyHubWritingPageNavigation();
+}
+
+function bindStudyHubWritingCanvas(canvas, ctx, pageIndex) {
+  let drawing = false;
+  let last = null;
+  let needsNextPage = false;
+  const snapshot = () => {
+    const stack = studyHubWritingUndo[pageIndex];
+    stack.push(canvas.toDataURL("image/png"));
+    if (stack.length > 25) stack.shift();
+  };
+  canvas.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    drawing = true;
+    canvas.setPointerCapture(event.pointerId);
+    const rect = canvas.getBoundingClientRect();
+    last = {x:(event.clientX-rect.left)*canvas.width/rect.width, y:(event.clientY-rect.top)*canvas.height/rect.height};
+    needsNextPage = last.y >= canvas.height - 120;
+    snapshot();
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!drawing || !last) return;
+    const rect = canvas.getBoundingClientRect();
+    const point = {x:(event.clientX-rect.left)*canvas.width/rect.width, y:(event.clientY-rect.top)*canvas.height/rect.height};
+    ctx.save();
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.lineWidth = studyHubWritingTool === "eraser" ? studyHubWritingSize * 7 : studyHubWritingSize;
+    ctx.globalCompositeOperation = studyHubWritingTool === "eraser" ? "destination-out" : "source-over";
+    ctx.strokeStyle = studyHubWritingTool === "highlighter" ? studyHubWritingColor + "55" : studyHubWritingColor;
+    if (studyHubWritingTool === "highlighter") ctx.lineWidth = Math.max(12, studyHubWritingSize * 4);
+    ctx.beginPath(); ctx.moveTo(last.x,last.y); ctx.lineTo(point.x,point.y); ctx.stroke(); ctx.restore();
+    last = point;
+    if (point.y >= canvas.height - 120) needsNextPage = true;
+  });
+  const stop = () => {
+    if (!drawing) return;
+    drawing = false; last = null;
+    // Add a fresh page automatically when handwriting reaches the bottom edge.
+    if (needsNextPage && pageIndex === studyHubWritingPages.length - 1) addStudyHubWritingPage();
+    needsNextPage = false;
+  };
+  canvas.addEventListener("pointerup", stop);
+  canvas.addEventListener("pointercancel", stop);
+  canvas.addEventListener("pointerleave", stop);
+}
+
+function getStudyHubWritingPageImages() {
+  return studyHubWritingPages.map(({canvas, page}) => {
+    // Export the visible page background together with handwriting so the
+    // saved notebook/PDF keeps the exact light/dark page appearance.
+    const output = document.createElement("canvas");
+    output.width = canvas.width;
+    output.height = canvas.height;
+    const ctx = output.getContext("2d");
+    const isDark = page?.classList.contains("writing-theme-dark");
+    const style = ["ruled", "grid", "dotted", "plain"].find(name => page?.classList.contains(`writing-style-${name}`)) || "ruled";
+    const bg = isDark ? "#111827" : "#ffffff";
+    const line = isDark ? (style === "dotted" ? "#64748b" : "#374151") : (style === "dotted" ? "#b9c7d9" : "#dce5f0");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, output.width, output.height);
+    ctx.save();
+    ctx.strokeStyle = line;
+    ctx.fillStyle = line;
+    ctx.lineWidth = 1;
+    if (style === "ruled") {
+      for (let y = 42; y < output.height; y += 42) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(output.width, y); ctx.stroke(); }
+    } else if (style === "grid") {
+      for (let x = 28; x < output.width; x += 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, output.height); ctx.stroke(); }
+      for (let y = 28; y < output.height; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(output.width, y); ctx.stroke(); }
+    } else if (style === "dotted") {
+      for (let y = 11; y < output.height; y += 22) for (let x = 11; x < output.width; x += 22) { ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.restore();
+    ctx.drawImage(canvas, 0, 0);
+    return output.toDataURL("image/png");
+  });
+}
+
+function exportStudyHubWritingPDF() {
+  const images = getStudyHubWritingPageImages();
+  const title = (document.getElementById("writingNoteTitle")?.value || "My Handwritten Notes").trim() || "My Handwritten Notes";
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) { alert("Allow pop-ups to create the PDF."); return; }
+  const pages = images.map((src, i) => `<section class="page"><img src="${src}"><small>${i+1} / ${images.length}</small></section>`).join("");
+  printWindow.document.write(`<!doctype html><html><head><title>${escapeHTML(title)}</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial}.page{width:210mm;height:297mm;position:relative;page-break-after:always;display:flex;align-items:center;justify-content:center;padding:8mm}.page img{width:100%;height:100%;object-fit:contain}.page small{position:absolute;bottom:3mm;right:8mm;color:#777}@media print{.page:last-child{page-break-after:auto}}</style></head><body>${pages}<script>window.onload=()=>{setTimeout(()=>window.print(),350)};<\/script></body></html>`);
+  printWindow.document.close();
+}
+
+async function saveStudyHubWritingNotebook() {
+  const title = (document.getElementById("writingNoteTitle")?.value || "My Handwritten Notes").trim();
+  if (!title) { alert("Enter a notebook title."); return; }
+  const pages = getStudyHubWritingPageImages();
+  const note = {id:createSyllabusId("note"), title, content:`Handwritten notebook • ${pages.length} pages`, writingPages:pages, createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()};
+  try {
+    await saveNoteToDB(note);
+    notesData = await getAllNotesFromDB();
+    closeNotesModal();
+    renderPage("notes");
+  } catch (error) {
+    console.error("Writing notebook save error:", error);
+    alert("The notebook could not be saved. Check your browser storage space.");
+  }
+}
+
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("#notesModalRoot [data-writing-action], #notesModalRoot [data-writing-tool]");
+  if (!button) return;
+  if (button.dataset.writingTool) {
+    studyHubWritingTool = button.dataset.writingTool;
+    document.querySelectorAll("[data-writing-tool]").forEach(el => el.classList.toggle("active", el === button));
+    return;
+  }
+  const action = button.dataset.writingAction;
+  if (action === "close") closeNotesModal();
+  if (action === "add-page") addStudyHubWritingPage();
+  if (action === "toggle-tools") {
+    const modal = document.querySelector(".writing-pad-modal");
+    const toggle = document.querySelector('[data-writing-action="toggle-tools"]');
+    if (modal && toggle) {
+      const hidden = modal.classList.toggle("writing-tools-hidden");
+      toggle.textContent = hidden ? "Show tools" : "Hide tools";
+      toggle.title = hidden ? "Show writing tools" : "Hide writing tools";
+      toggle.setAttribute("aria-expanded", String(!hidden));
+    }
+    return;
+  }
+  if (action === "fullscreen") {
+    const modal = document.querySelector(".writing-pad-modal");
+    const overlay = document.querySelector(".writing-pad-overlay");
+    if (modal) {
+      if (document.fullscreenElement === modal) {
+        document.exitFullscreen?.();
+      } else if (modal.requestFullscreen) {
+        modal.requestFullscreen().catch(() => {
+          modal.classList.toggle("writing-pad-fullscreen");
+          overlay?.classList.toggle("writing-pad-fullscreen-overlay", modal.classList.contains("writing-pad-fullscreen"));
+        });
+      } else {
+        modal.classList.toggle("writing-pad-fullscreen");
+        overlay?.classList.toggle("writing-pad-fullscreen-overlay", modal.classList.contains("writing-pad-fullscreen"));
+      }
+      const isFull = document.fullscreenElement === modal || modal.classList.contains("writing-pad-fullscreen");
+      button.textContent = isFull ? "⤢" : "⛶";
+      button.title = isFull ? "Exit full screen" : "Full screen";
+    }
+  }
+  if (action === "previous-page") goToStudyHubWritingPage(studyHubWritingActivePage - 1);
+  if (action === "next-page") goToStudyHubWritingPage(studyHubWritingActivePage + 1);
+  if (action === "save") await saveStudyHubWritingNotebook();
+  if (action === "pdf") exportStudyHubWritingPDF();
+  if (action === "clear") {
+    const canvas = studyHubWritingPages[studyHubWritingPages.length - 1]?.canvas;
+    if (canvas && confirm("Are you sure you want to clear the current page?")) {
+      const ctx = canvas.getContext("2d"); ctx.clearRect(0,0,canvas.width,canvas.height);
+    }
+  }
+  if (action === "undo") {
+    const index = studyHubWritingPages.length - 1;
+    const canvas = studyHubWritingPages[index]?.canvas;
+    const previous = studyHubWritingUndo[index]?.pop();
+    if (canvas && previous) { const img = new Image(); img.onload=()=>canvas.getContext("2d").drawImage(img,0,0); img.src=previous; }
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  const modal = document.querySelector(".writing-pad-modal");
+  const overlay = document.querySelector(".writing-pad-overlay");
+  const button = document.querySelector('[data-writing-action="fullscreen"]');
+  const active = !!modal && document.fullscreenElement === modal;
+  modal?.classList.toggle("writing-pad-fullscreen", active);
+  overlay?.classList.toggle("writing-pad-fullscreen-overlay", active);
+  if (button) { button.textContent = active ? "⤢" : "⛶"; button.title = active ? "Exit full screen" : "Full screen"; }
+});
+
+pageContent.addEventListener("input", (event) => {
+  if (event.target.id === "writingPenColor") studyHubWritingColor = event.target.value;
+  if (event.target.id === "writingPageStyle") {
+    studyHubWritingPageStyle = event.target.value;
+    const current = studyHubWritingPages[studyHubWritingActivePage];
+    if (current) current.page.className = `writing-paper-page writing-style-${studyHubWritingPageStyle} writing-theme-${studyHubWritingPageTheme}`;
+  }
+  if (event.target.id === "writingPageTheme") {
+    studyHubWritingPageTheme = event.target.value;
+    const current = studyHubWritingPages[studyHubWritingActivePage];
+    if (current) current.page.className = `writing-paper-page writing-style-${studyHubWritingPageStyle} writing-theme-${studyHubWritingPageTheme}`;
+    const colorInput = document.getElementById("writingPenColor");
+    if (colorInput) {
+      const nextColor = studyHubWritingPageTheme === "dark" ? "#f8fafc" : "#172033";
+      studyHubWritingColor = nextColor; colorInput.value = nextColor;
+    }
+  }
+  if (event.target.id === "writingPenSize") studyHubWritingSize = Number(event.target.value);
+  if (event.target.id === "writingNoteTitle") {
+    studyHubWritingTitle = event.target.value;
+    document.querySelectorAll(".writing-page-title").forEach(el => el.textContent = studyHubWritingTitle);
+  }
+});
+
+// =====================================
 // NOTES BUTTON EVENTS
 // =====================================
 
@@ -9586,15 +9900,27 @@ pageContent.addEventListener("click", async (event) => {
 
   const noteId = button.dataset.noteId;
 
+  // OPEN MULTI-PAGE HANDWRITING PAD
+
+  if (action === "write") {
+    openStudyHubWritingPad();
+  }
+
   // ADD NOTES
 
-  if (action === "add") {
+  else if (action === "add") {
+    event.preventDefault();
+    event.stopPropagation();
     showNotesModal();
+    return;
   }
 
   // EDIT NOTES
   else if (action === "edit") {
+    event.preventDefault();
+    event.stopPropagation();
     showNotesModal(noteId);
+    return;
   }
 
   // VIEW NOTES
@@ -9609,7 +9935,7 @@ pageContent.addEventListener("click", async (event) => {
     if (!note) return;
 
     const confirmed = confirm(
-      `Kya tum "${note.title}" note delete karna chahte ho? PDF bhi delete ho jayegi.`,
+      `Are you sure you want to delete the note "${note.title}"? The attached PDF will also be deleted.`,
     );
 
     if (!confirmed) return;
@@ -9623,7 +9949,7 @@ pageContent.addEventListener("click", async (event) => {
     } catch (error) {
       console.error(error);
 
-      alert("Note delete nahi ho paya.");
+      alert("The note could not be deleted.");
     }
   }
 
@@ -9654,7 +9980,7 @@ pageContent.addEventListener("submit", async (event) => {
   const existingNote = noteId ? getNoteById(noteId) : null;
 
   if (noteId && !existingNote) {
-    alert("Ye note nahi mila. Notes list refresh karo.");
+    alert("Note not found. Refresh the notes list.");
 
     return;
   }
@@ -9672,7 +9998,7 @@ pageContent.addEventListener("submit", async (event) => {
   const removePdf = formData.get("removePdf") === "on";
 
   if (!title) {
-    alert("Note ka title zaroori hai.");
+    alert("A note title is required.");
 
     return;
   }
@@ -9685,7 +10011,7 @@ pageContent.addEventListener("submit", async (event) => {
       file.name.toLowerCase().endsWith(".pdf");
 
     if (!validPDF) {
-      alert("Sirf PDF file upload kar sakte ho.");
+      alert("Only PDF files can be uploaded.");
 
       return;
     }
@@ -9693,7 +10019,7 @@ pageContent.addEventListener("submit", async (event) => {
     // Maximum 50 MB
 
     if (file.size > 50 * 1024 * 1024) {
-      alert("PDF file 50 MB se chhoti honi chahiye.");
+      alert("The PDF file must be smaller than 50 MB.");
 
       return;
     }
@@ -9722,7 +10048,7 @@ pageContent.addEventListener("submit", async (event) => {
   }
 
   if (!content && !pdfBlob) {
-    alert("Note content likho ya PDF upload karo.");
+    alert("Enter note content or upload a PDF.");
 
     return;
   }
@@ -9756,7 +10082,7 @@ pageContent.addEventListener("submit", async (event) => {
   } catch (error) {
     console.error("Notes save error:", error);
 
-    alert("Note save nahi ho paya. Browser storage full ho sakta hai.");
+    alert("The note could not be saved. Your browser storage may be full.");
   }
 });
 
@@ -9777,6 +10103,11 @@ let activePDFMode = "scroll";
 let activePDFRenderToken = 0;
 
 let activePDFRenderTask = null;
+let activePDFEditMode = false;
+let activePDFEditTool = "pen";
+let activePDFEditColor = "#e53935";
+let activePDFEditDrawing = false;
+let activePDFEditLastPoint = null;
 
 // =====================================
 // OPEN PDF
@@ -9786,14 +10117,14 @@ async function openNotesPDF(noteId) {
   const note = getNoteById(noteId);
 
   if (!note || !note.pdfBlob) {
-    alert("PDF file nahi mili.");
+    alert("PDF file not found.");
 
     return;
   }
 
   if (!window.pdfjsLib) {
     alert(
-      "PDF.js load nahi hua. Internet connection check karke page refresh karo.",
+      "PDF.js could not be loaded. Check your internet connection and refresh the page.",
     );
 
     return;
@@ -9811,6 +10142,7 @@ async function openNotesPDF(noteId) {
 
   activePDFMode = "slide";
   activePDFZoom = 1;
+  activePDFEditMode = false;
 
   root.innerHTML = `
 
@@ -9827,6 +10159,20 @@ async function openNotesPDF(noteId) {
 
                         📄 ${escapeHTML(note.pdfName)}
 
+                    </div>
+
+                    <div class="pdf-toolbar-group pdf-edit-toolbar">
+                        <button class="pdf-control-btn" type="button" data-pdf-action="edit-toggle">✎ Edit</button>
+                        <span class="pdf-edit-tools-wrap" id="pdfEditToolsWrap">
+                            <select id="pdfEditTool" class="pdf-edit-select" aria-label="Edit tool">
+                                <option value="pen">Pen</option>
+                                <option value="highlighter">Highlight</option>
+                                <option value="text">Add text</option>
+                                <option value="eraser">Eraser</option>
+                            </select>
+                            <input id="pdfEditColor" type="color" value="#e53935" title="Edit colour">
+                            <button class="pdf-control-btn" type="button" data-pdf-action="edit-save">Save edits</button>
+                        </span>
                     </div>
 
 
@@ -9914,6 +10260,8 @@ async function openNotesPDF(noteId) {
                 </div>
 
 
+                    <button class="pdf-control-btn pdf-toolbar-tools-toggle" type="button" data-pdf-action="fullscreen-tools-toggle" aria-expanded="true" title="Hide tools">↓ Hide tools</button>
+
                     <button
                         class="pdf-control-btn"
                         type="button"
@@ -9934,6 +10282,7 @@ async function openNotesPDF(noteId) {
 
                 </div>
 
+                <button class="pdf-fullscreen-tools-toggle" type="button" data-pdf-action="fullscreen-tools-toggle" aria-expanded="true" title="Hide tools">↓ Hide tools</button>
 
                 <div
                     class="pdf-viewer-scroll-area"
@@ -10042,10 +10391,15 @@ async function renderSinglePDFPage(
 
     // Fit complete page inside screen
 
+    const fullscreenOverlay = document.querySelector("#pdfViewerRoot .pdf-viewer-overlay");
+    const isFullscreenFit = !!fullscreenOverlay && (
+        document.fullscreenElement === fullscreenOverlay ||
+        fullscreenOverlay.classList.contains("pdf-expanded")
+    );
     const fitScale = Math.min(
         widthScale,
         heightScale,
-        1.5
+        isFullscreenFit ? Infinity : 2.5
     );
 
     // Apply zoom
@@ -10320,31 +10674,24 @@ async function renderPDFSlidePage(renderToken) {
 
     updatePDFPageCounter();
 
-    const maxWidth = Math.max(
-        150,
-        area.clientWidth - 130
-    );
-
-    const maxHeight = Math.max(
-        150,
-        area.clientHeight - 50
-    );
+    const isFullscreen = !!document.fullscreenElement || document.querySelector("#pdfViewerRoot .pdf-viewer-overlay")?.classList.contains("pdf-expanded");
+    const edgeSpace = isFullscreen ? 12 : 36;
+    const maxWidth = Math.max(1, area.clientWidth - edgeSpace);
+    const maxHeight = Math.max(1, area.clientHeight - edgeSpace);
 
     try {
 
         await renderSinglePDFPage(
-
             activePDFDocument,
             activePDFPage,
             canvas,
             maxWidth,
             maxHeight,
             activePDFZoom
-
         );
 
         if (renderToken !== activePDFRenderToken) return;
-
+        await ensurePDFEditCanvas();
         updatePDFZoomLabel();
 
     }
@@ -10361,6 +10708,215 @@ async function renderPDFSlidePage(renderToken) {
 
 }
 
+
+// =====================================
+// PDF PAGE EDITING (ANNOTATIONS)
+// =====================================
+async function ensurePDFEditCanvas() {
+    const stage = document.getElementById("pdfStage");
+    const pdfCanvas = document.getElementById("pdfSlideCanvas");
+    if (!stage || !pdfCanvas) return;
+    let layer = document.getElementById("pdfEditCanvas");
+    if (!layer) {
+        layer = document.createElement("canvas");
+        layer.id = "pdfEditCanvas";
+        layer.className = "pdf-edit-canvas";
+        stage.appendChild(layer);
+        layer.addEventListener("pointerdown", startPDFAnnotation);
+        layer.addEventListener("pointermove", movePDFAnnotation);
+        layer.addEventListener("pointerup", endPDFAnnotation);
+        layer.addEventListener("pointercancel", endPDFAnnotation);
+        layer.addEventListener("pointerleave", endPDFAnnotation);
+    }
+    layer.width = pdfCanvas.width;
+    layer.height = pdfCanvas.height;
+    layer.style.width = pdfCanvas.style.width;
+    layer.style.height = pdfCanvas.style.height;
+    const left = pdfCanvas.offsetLeft;
+    const top = pdfCanvas.offsetTop;
+    layer.style.left = `${left}px`;
+    layer.style.top = `${top}px`;
+    layer.style.pointerEvents = activePDFEditMode ? "auto" : "none";
+    const note = getNoteById(activePDFNoteId);
+    const saved = note?.pdfAnnotations?.[activePDFPage];
+    const ctx = layer.getContext("2d");
+    ctx.clearRect(0, 0, layer.width, layer.height);
+    if (saved) {
+        const image = new Image();
+        image.onload = () => ctx.drawImage(image, 0, 0, layer.width, layer.height);
+        image.src = saved;
+    }
+}
+
+function getPDFEditPoint(event, canvas) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+        x: (event.clientX - rect.left) * (canvas.width / rect.width),
+        y: (event.clientY - rect.top) * (canvas.height / rect.height)
+    };
+}
+
+function startPDFAnnotation(event) {
+    const layer = event.currentTarget;
+    if (!activePDFEditMode) return;
+    const tool = document.getElementById("pdfEditTool")?.value || activePDFEditTool;
+    activePDFEditTool = tool;
+    const point = getPDFEditPoint(event, layer);
+    const ctx = layer.getContext("2d");
+    if (tool === "text") {
+        openPDFTextEditor(layer, point);
+        return;
+    }
+    activePDFEditDrawing = true;
+    activePDFEditLastPoint = point;
+    layer.setPointerCapture?.(event.pointerId);
+    ctx.beginPath();
+    ctx.moveTo(point.x, point.y);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
+    ctx.strokeStyle = activePDFEditColor;
+    ctx.lineWidth = tool === "highlighter" ? Math.max(12, layer.width / 70) : (tool === "eraser" ? Math.max(20, layer.width / 35) : Math.max(2, layer.width / 350));
+    ctx.globalAlpha = tool === "highlighter" ? 0.28 : 1;
+}
+
+function openPDFTextEditor(layer, point) {
+    document.getElementById("pdfTextEditor")?.remove();
+    const editor = document.createElement("div");
+    editor.id = "pdfTextEditor";
+    editor.className = "pdf-text-editor";
+    editor.innerHTML = `
+      <div class="pdf-text-editor-head"><span>✎ Add PDF Text</span><button type="button" data-text-editor="close" aria-label="Close">×</button></div>
+      <textarea class="pdf-text-editor-input" placeholder="Yahan text likho..." rows="3"></textarea>
+      <div class="pdf-text-editor-controls">
+        <label>Size <input type="range" min="12" max="96" value="28" data-text-size></label>
+        <strong data-text-size-label>28 px</strong>
+        <button type="button" data-text-editor="smaller">A−</button>
+        <button type="button" data-text-editor="larger">A+</button>
+        <button type="button" data-text-editor="apply">Add</button>
+      </div>`;
+    const stage = document.getElementById("pdfStage");
+    stage.appendChild(editor);
+    const x = Math.max(8, Math.min(point.x * (layer.clientWidth / layer.width), layer.clientWidth - 260));
+    const y = Math.max(8, Math.min(point.y * (layer.clientHeight / layer.height), layer.clientHeight - 150));
+    editor.style.left = `${x}px`;
+    editor.style.top = `${y}px`;
+    const input = editor.querySelector("textarea");
+    const sizeInput = editor.querySelector("[data-text-size]");
+    const sizeLabel = editor.querySelector("[data-text-size-label]");
+    input.focus();
+    sizeInput.addEventListener("input", () => sizeLabel.textContent = `${sizeInput.value} px`);
+    editor.addEventListener("click", (e) => {
+      const action = e.target.closest("[data-text-editor]")?.dataset.textEditor;
+      if (!action) return;
+      if (action === "close") editor.remove();
+      if (action === "smaller" || action === "larger") {
+        sizeInput.value = Math.max(12, Math.min(96, Number(sizeInput.value) + (action === "larger" ? 4 : -4)));
+        sizeLabel.textContent = `${sizeInput.value} px`;
+      }
+      if (action === "apply") {
+        const value = input.value.trim();
+        if (!value) { input.focus(); return; }
+        const ctx = layer.getContext("2d");
+        const rect = editor.getBoundingClientRect();
+        const stageRect = stage.getBoundingClientRect();
+        const scaleX = layer.width / layer.getBoundingClientRect().width;
+        const scaleY = layer.height / layer.getBoundingClientRect().height;
+        const drawX = (rect.left - stageRect.left + 10) * scaleX;
+        const drawY = (rect.top - stageRect.top + editor.querySelector(".pdf-text-editor-head").offsetHeight + 8) * scaleY;
+        const fontSize = Number(sizeInput.value) * scaleY;
+        const availableWidth = Math.max(40, (editor.clientWidth - 20) * scaleX);
+        ctx.save();
+        ctx.fillStyle = activePDFEditColor;
+        ctx.font = `${fontSize}px Arial`;
+        ctx.textBaseline = "top";
+        let lineY = drawY;
+        const lineHeight = fontSize * 1.25;
+        value.split(/\r?\n/).forEach((paragraph) => {
+          const words = paragraph.split(/\s+/);
+          let line = "";
+          words.forEach((word) => {
+            const testLine = line ? `${line} ${word}` : word;
+            if (line && ctx.measureText(testLine).width > availableWidth) {
+              ctx.fillText(line, drawX, lineY);
+              lineY += lineHeight;
+              line = word;
+            } else line = testLine;
+          });
+          ctx.fillText(line, drawX, lineY);
+          lineY += lineHeight;
+        });
+        ctx.restore();
+        editor.remove();
+      }
+    });
+    const head = editor.querySelector(".pdf-text-editor-head");
+    head.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button")) return;
+      e.preventDefault();
+      const startX = e.clientX, startY = e.clientY;
+      const startLeft = editor.offsetLeft, startTop = editor.offsetTop;
+      const move = (ev) => {
+        editor.style.left = `${Math.max(0, Math.min(stage.clientWidth - editor.offsetWidth, startLeft + ev.clientX - startX))}px`;
+        editor.style.top = `${Math.max(0, Math.min(stage.clientHeight - 70, startTop + ev.clientY - startY))}px`;
+      };
+      const stop = () => { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", stop); };
+      document.addEventListener("pointermove", move);
+      document.addEventListener("pointerup", stop, { once: true });
+    });
+}
+
+function movePDFAnnotation(event) {
+    if (!activePDFEditDrawing) return;
+    const layer = event.currentTarget;
+    const point = getPDFEditPoint(event, layer);
+    const ctx = layer.getContext("2d");
+    ctx.lineTo(point.x, point.y);
+    ctx.stroke();
+    activePDFEditLastPoint = point;
+}
+
+function endPDFAnnotation() {
+    if (!activePDFEditDrawing) return;
+    activePDFEditDrawing = false;
+    activePDFEditLastPoint = null;
+    const layer = document.getElementById("pdfEditCanvas");
+    if (layer) {
+        const ctx = layer.getContext("2d");
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+    }
+}
+
+async function savePDFAnnotations() {
+    const layer = document.getElementById("pdfEditCanvas");
+    const note = getNoteById(activePDFNoteId);
+    if (!layer || !note) return;
+    note.pdfAnnotations = note.pdfAnnotations || {};
+    note.pdfAnnotations[activePDFPage] = layer.toDataURL("image/png");
+    note.updatedAt = new Date().toISOString();
+    try {
+        await saveNoteToDB(note);
+        alert("PDF edits saved successfully!");
+    } catch (error) {
+        console.error("PDF annotation save error:", error);
+        alert("The edits could not be saved. Check your storage.");
+    }
+}
+
+function setPDFEditMode(enabled) {
+    activePDFEditMode = !!enabled;
+    const button = document.querySelector('[data-pdf-action="edit-toggle"]');
+    const layer = document.getElementById("pdfEditCanvas");
+    if (button) {
+        button.classList.toggle("active", activePDFEditMode);
+        button.textContent = activePDFEditMode ? "✓ Editing" : "✎ Edit";
+    }
+    if (layer) layer.style.pointerEvents = activePDFEditMode ? "auto" : "none";
+    const tool = document.getElementById("pdfEditTool");
+    const color = document.getElementById("pdfEditColor");
+    [tool, color].forEach((el) => { if (el) el.disabled = !activePDFEditMode; });
+}
 
 // =====================================
 // PDF ZOOM SYSTEM
@@ -10476,17 +11032,36 @@ async function changePDFPage(direction) {
 
   activePDFPage = nextPage;
 
-  // New rendering generation
-
+  // Animate the current page out before drawing the next page.
   const renderToken = ++activePDFRenderToken;
+  const stage = document.getElementById("pdfStage");
+  const directionClass = direction > 0 ? "pdf-slide-out-next" : "pdf-slide-out-prev";
+
+  if (stage) {
+    stage.classList.remove("pdf-slide-in-next", "pdf-slide-in-prev", "pdf-slide-out-next", "pdf-slide-out-prev");
+    stage.classList.add(directionClass);
+  }
 
   if (activePDFRenderTask) {
     activePDFRenderTask.cancel();
-
     activePDFRenderTask = null;
   }
 
+  // Give the outgoing page time to slide away, then render and slide in the new page.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  if (renderToken !== activePDFRenderToken) return;
+
   await renderPDFSlidePage(renderToken);
+  if (renderToken !== activePDFRenderToken) return;
+
+  if (stage && stage.isConnected) {
+    stage.classList.remove("pdf-slide-out-next", "pdf-slide-out-prev");
+    stage.classList.add(direction > 0 ? "pdf-slide-in-next" : "pdf-slide-in-prev");
+    const clearSlideClass = () => {
+      stage.classList.remove("pdf-slide-in-next", "pdf-slide-in-prev");
+    };
+    stage.addEventListener("animationend", clearSlideClass, { once: true });
+  }
 
   updatePDFPageCounter();
 }
@@ -10553,29 +11128,90 @@ function updatePDFFullscreenButton() {
     button.textContent = isFull
         ? "⛶ Exit Fullscreen"
         : "⛶ Fullscreen";
+    const hidden = overlay.classList.contains("pdf-tools-hidden");
+    const toolsToggle = document.querySelector(".pdf-fullscreen-tools-toggle");
+    if (toolsToggle) {
+        toolsToggle.style.display = (isFull || hidden) ? "inline-flex" : "none";
+        toolsToggle.setAttribute("aria-expanded", String(!hidden));
+        toolsToggle.textContent = hidden ? "↑ Show tools" : "↓ Hide tools";
+        toolsToggle.title = hidden ? "Show tools" : "Hide tools";
+    }
+    const toolbarToggle = document.querySelector(".pdf-toolbar-tools-toggle");
+    if (toolbarToggle) {
+        toolbarToggle.setAttribute("aria-expanded", String(!hidden));
+        toolbarToggle.textContent = hidden ? "↑ Show tools" : "↓ Hide tools";
+        toolbarToggle.title = hidden ? "Show tools" : "Hide tools";
+    }
 
 }
 
 
-document.addEventListener(
-    "fullscreenchange",
-    updatePDFFullscreenButton
-);
+document.addEventListener("fullscreenchange", () => {
+    updatePDFFullscreenButton();
+    if (activePDFMode === "slide" && activePDFDocument) {
+        requestAnimationFrame(() => {
+            activePDFRenderToken++;
+            renderPDFSlidePage(activePDFRenderToken);
+        });
+    }
+});
+
+window.addEventListener("resize", () => {
+    if (activePDFMode === "slide" && activePDFDocument) {
+        clearTimeout(window.__studyHubPdfFitTimer);
+        window.__studyHubPdfFitTimer = setTimeout(() => {
+            activePDFRenderToken++;
+            renderPDFSlidePage(activePDFRenderToken);
+        }, 120);
+    }
+});
+
+window.addEventListener("orientationchange", () => {
+    if (activePDFMode === "slide" && activePDFDocument) {
+        setTimeout(() => {
+            activePDFRenderToken++;
+            renderPDFSlidePage(activePDFRenderToken);
+        }, 180);
+    }
+});
 
 
 // =====================================
 // PDF BUTTON EVENTS
 // =====================================
 
-pageContent.addEventListener("click", async (event) => {
+document.addEventListener("click", async (event) => {
 
-    const button = event.target.closest("[data-pdf-action]");
+    const button = event.target.closest("#pdfViewerRoot [data-pdf-action]");
 
     if (!button) return;
 
     const action = button.dataset.pdfAction;
 
-
+    if (action === "fullscreen-tools-toggle") {
+        const overlay = document.querySelector("#pdfViewerRoot .pdf-viewer-overlay");
+        if (!overlay) return;
+        const hidden = overlay.classList.toggle("pdf-tools-hidden");
+        button.textContent = hidden ? "↑ Show tools" : "↓ Hide tools";
+        button.title = hidden ? "Show tools" : "Hide tools";
+        button.setAttribute("aria-expanded", String(!hidden));
+        updatePDFFullscreenButton();
+        if (activePDFMode === "slide" && activePDFDocument) {
+            requestAnimationFrame(() => {
+                activePDFRenderToken++;
+                renderPDFSlidePage(activePDFRenderToken);
+            });
+        }
+        return;
+    }
+    if (action === "edit-toggle") {
+        setPDFEditMode(!activePDFEditMode);
+        return;
+    }
+    if (action === "edit-save") {
+        await savePDFAnnotations();
+        return;
+    }
     // FULLSCREEN
 
     if (action === "fullscreen") {
@@ -10641,6 +11277,11 @@ pageContent.addEventListener("click", async (event) => {
     }
 
 });
+
+pageContent.addEventListener("change", (event) => {
+    if (event.target.id === "pdfEditTool") activePDFEditTool = event.target.value;
+    if (event.target.id === "pdfEditColor") activePDFEditColor = event.target.value;
+});
 // =====================================
 // CLOSE PDF VIEWER
 // =====================================
@@ -10671,7 +11312,7 @@ function closePDFViewer() {
 // =====================================
 // STUDYHUB USER REQUESTED ENHANCEMENTS
 // Wake Lock, Custom Quiz CRUD, Video Resources,
-// Profile menu/local session and 7-day Weather.
+// Profile menu and local email profiles.
 // =====================================
 
 // ---------- SCREEN WAKE LOCK ----------
@@ -10865,7 +11506,7 @@ pageContent.addEventListener("submit", event => {
     const category = String(data.get("category") || "").trim();
     const questionText = String(data.get("question") || "").trim();
     if (!category || !questionText || options.some(option => !option)) {
-        alert("Category, question aur chaaro options bharna zaroori hai.");
+        alert("Category, question, and all four options are required.");
         return;
     }
     const existingId = String(data.get("questionId") || "");
@@ -10885,7 +11526,7 @@ pageContent.addEventListener("submit", event => {
         customQuizQuestions.unshift(question);
     }
     if (!saveCustomQuizQuestions()) {
-        alert("Question save nahi hua. Browser storage space check karo.");
+        alert("The question could not be saved. Check your browser storage space.");
         return;
     }
     resetCustomQuizForm();
@@ -10987,9 +11628,9 @@ pageContent.addEventListener("submit", event => {
     const title = String(data.get("title") || "").trim();
     const urlText = String(data.get("url") || "").trim();
     let parsedURL;
-    try { parsedURL = new URL(urlText); } catch (_) { alert("Valid video URL enter karo."); return; }
+    try { parsedURL = new URL(urlText); } catch (_) { alert("Enter a valid video URL."); return; }
     if (!title || !["https:", "http:"].includes(parsedURL.protocol)) {
-        alert("Video title aur valid http/https URL zaroori hai.");
+        alert("A video title and a valid HTTP/HTTPS URL are required.");
         return;
     }
     const id = String(data.get("resourceId") || "");
@@ -11010,7 +11651,7 @@ pageContent.addEventListener("submit", event => {
         customVideoResources.unshift(resource);
     }
     if (!saveCustomVideoResources()) {
-        alert("Video save nahi hua. Browser storage check karo.");
+        alert("The video could not be saved. Check your browser storage.");
         return;
     }
     resetCustomVideoForm();
@@ -11037,19 +11678,47 @@ pageContent.addEventListener("click", event => {
 // ---------- LOCAL PROFILE MENU / LOGIN SESSION ----------
 // This is browser-local profile/session UI. Real secure authentication requires a backend.
 const STUDYHUB_PROFILE_KEY = "studyhub_local_profile_v1";
+const STUDYHUB_ACCOUNTS_KEY = "studyhub_local_accounts_v1";
 const STUDYHUB_SESSION_KEY = "studyhub_local_session_v1";
-let studyHubProfile = readStudyHubStorage(STUDYHUB_PROFILE_KEY, null);
+
+function readStudyHubAccounts() {
+    try {
+        const value = JSON.parse(localStorage.getItem(STUDYHUB_ACCOUNTS_KEY) || "{}");
+        return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    } catch (_) { return {}; }
+}
+
+let studyHubAccounts = readStudyHubAccounts();
+let studyHubActiveEmail = "";
+try {
+    const sessionValue = sessionStorage.getItem(STUDYHUB_SESSION_KEY) || "";
+    studyHubActiveEmail = sessionValue.includes("@") ? sessionValue.trim().toLowerCase() : "";
+} catch (_) {}
+
+let studyHubProfile = studyHubActiveEmail
+    ? (studyHubAccounts[studyHubActiveEmail] || null)
+    : readStudyHubStorage(STUDYHUB_PROFILE_KEY, null);
 if (!studyHubProfile || typeof studyHubProfile !== "object") studyHubProfile = null;
-let studyHubSignedIn = false;
-try { studyHubSignedIn = sessionStorage.getItem(STUDYHUB_SESSION_KEY) === "true"; } catch (_) {}
+let studyHubSignedIn = Boolean(studyHubActiveEmail && studyHubProfile);
 let studyHubProfileMenuOpen = false;
 
 function saveStudyHubProfile(profile) {
-    if (!writeStudyHubStorage(STUDYHUB_PROFILE_KEY, profile)) {
-        alert("Profile save nahi hua. Browser storage check karo.");
+    const email = String(profile?.email || "").trim().toLowerCase();
+    if (!email) return false;
+
+    studyHubAccounts = readStudyHubAccounts();
+    studyHubAccounts[email] = { ...profile, email };
+
+    try {
+        localStorage.setItem(STUDYHUB_ACCOUNTS_KEY, JSON.stringify(studyHubAccounts));
+        localStorage.setItem(STUDYHUB_PROFILE_KEY, JSON.stringify(studyHubAccounts[email]));
+    } catch (_) {
+        alert("The profile could not be saved. Check your browser storage.");
         return false;
     }
-    studyHubProfile = profile;
+
+    studyHubActiveEmail = email;
+    studyHubProfile = studyHubAccounts[email];
     return true;
 }
 
@@ -11058,54 +11727,272 @@ function studyHubProfileInitials() {
     return name.split(/\s+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join("") || "U";
 }
 
+
 function renderStudyHubProfileControl() {
     const button = document.getElementById("studyHubProfileButton");
     const menu = document.getElementById("studyHubProfileMenu");
+
     if (!button || !menu) return;
+
     if (studyHubSignedIn && studyHubProfile) {
+        const name = studyHubProfile.name || "StudyHub User";
+        const email = studyHubProfile.email || "";
+
         const avatar = studyHubProfile.photo
-            ? `<img src="${studyHubProfile.photo}" alt="Profile photo" class="studyhub-profile-photo">`
+            ? `<img src="${studyHubProfile.photo}" alt="Profile" class="studyhub-profile-photo">`
             : `<span class="studyhub-profile-initials">${escapeHTML(studyHubProfileInitials())}</span>`;
-        button.innerHTML = `${avatar}<span class="studyhub-profile-name">${escapeHTML(studyHubProfile.name || "Profile")}</span><span aria-hidden="true">▾</span>`;
+
+        button.innerHTML = `
+            <span class="studyhub-avatar-wrap">${avatar}
+                <span class="studyhub-online-dot"></span>
+            </span>
+            <span class="studyhub-profile-button-info">
+                <strong>${escapeHTML(name)}</strong>
+                <small>My Account</small>
+            </span>
+            <span class="studyhub-profile-chevron">⌄</span>
+        `;
+
         button.setAttribute("aria-label", "Open profile menu");
+
         menu.innerHTML = `
-            <div class="studyhub-profile-summary">${avatar}<div><strong>${escapeHTML(studyHubProfile.name || "User")}</strong><small>${escapeHTML(studyHubProfile.email || "Local profile")}</small></div></div>
-            <button type="button" data-profile-action="edit">Edit Profile</button>
-            <button type="button" data-profile-action="photo">Change Profile Photo</button>
-            ${studyHubProfile.photo ? `<button type="button" data-profile-action="remove-photo">Remove Photo</button>` : ""}
-            <button type="button" class="studyhub-logout-button" data-profile-action="logout">Logout</button>
+            <div class="studyhub-menu-top">
+                <div class="studyhub-menu-cover"></div>
+
+                <div class="studyhub-menu-user">
+                    <div class="studyhub-menu-avatar">${avatar}</div>
+
+                    <div class="studyhub-menu-user-info">
+                        <strong>${escapeHTML(name)}</strong>
+                        <small>${escapeHTML(email)}</small>
+                        <span class="studyhub-account-status">
+                            <i></i> Active Account
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="studyhub-menu-label">ACCOUNT SETTINGS</div>
+
+            <button type="button" class="studyhub-menu-item"
+                data-profile-action="edit">
+                <span class="studyhub-menu-icon">✎</span>
+                <span>
+                    <strong>Edit Profile</strong>
+                    <small>Update your personal details</small>
+                </span>
+                <b>›</b>
+            </button>
+
+            <button type="button" class="studyhub-menu-item"
+                data-profile-action="photo">
+                <span class="studyhub-menu-icon">▧</span>
+                <span>
+                    <strong>Profile Photo</strong>
+                    <small>Change your profile picture</small>
+                </span>
+                <b>›</b>
+            </button>
+
+            ${studyHubProfile.photo ? `
+                <button type="button" class="studyhub-menu-item"
+                    data-profile-action="remove-photo">
+                    <span class="studyhub-menu-icon">×</span>
+                    <span>
+                        <strong>Remove Photo</strong>
+                        <small>Use your initials instead</small>
+                    </span>
+                    <b>›</b>
+                </button>
+            ` : ""}
+
+            <div class="studyhub-menu-divider"></div>
+
+            <button type="button"
+                class="studyhub-menu-item studyhub-logout-item"
+                data-profile-action="logout">
+                <span class="studyhub-menu-icon">↪</span>
+                <span>
+                    <strong>Logout</strong>
+                    <small>Sign out from this browser</small>
+                </span>
+                <b>›</b>
+            </button>
+
+            <div class="studyhub-menu-footer">
+                <span>STUDYHUB</span>
+                <span>Personal Learning Space</span>
+            </div>
         `;
     } else {
-        button.innerHTML = `<span class="studyhub-profile-initials">↪</span><span>Sign In</span><span aria-hidden="true">▾</span>`;
-        button.setAttribute("aria-label", "Sign in to local StudyHub profile");
-        menu.innerHTML = `<p class="studyhub-profile-hint">Sign in to load your local profile on this browser.</p><button type="button" data-profile-action="login">Sign In / Create Profile</button>`;
+        button.innerHTML = `
+            <span class="studyhub-avatar-wrap">
+                <span class="studyhub-profile-initials">S</span>
+            </span>
+            <span class="studyhub-profile-button-info">
+                <strong>Welcome</strong>
+                <small>Sign in to continue</small>
+            </span>
+            <span class="studyhub-profile-chevron">⌄</span>
+        `;
+
+        button.setAttribute("aria-label", "Sign in to StudyHub");
+
+        menu.innerHTML = `
+            <div class="studyhub-login-prompt">
+                <div class="studyhub-login-icon">✦</div>
+                <h3>Welcome to StudyHub</h3>
+                <p>Sign in to access your personal learning space.</p>
+
+                <button type="button"
+                    class="studyhub-login-main-btn"
+                    data-profile-action="login">
+                    Sign In / Create Account <span>→</span>
+                </button>
+
+                <small>Your profile is saved in this browser.</small>
+            </div>
+        `;
     }
+
     menu.hidden = !studyHubProfileMenuOpen;
 }
 
+
 function openStudyHubProfileModal() {
     let root = document.getElementById("studyHubProfileModalRoot");
+
     if (!root) {
         root = document.createElement("div");
         root.id = "studyHubProfileModalRoot";
         document.body.appendChild(root);
     }
+
     const editing = studyHubSignedIn && Boolean(studyHubProfile);
+
     root.innerHTML = `
         <div class="studyhub-modal-backdrop" data-profile-close>
-            <form class="studyhub-profile-modal" id="studyHubProfileForm" role="dialog" aria-modal="true" aria-labelledby="studyHubProfileTitle">
-                <button type="button" class="studyhub-modal-close" data-profile-close aria-label="Close">×</button>
-                <span class="badge">STUDYHUB PROFILE</span>
-                <h2 id="studyHubProfileTitle">${editing ? "Edit Profile" : "Sign In / Create Profile"}</h2>
-                <p class="panel-description">Ye profile aur session isi browser mein save honge. Server-based password authentication abhi enabled nahi hai.</p>
-                <label>Full name<input class="task-filter-input" name="name" maxlength="60" required value="${escapeHTML(studyHubProfile?.name || "")}" placeholder="Your name"></label>
-                <label>Email<input class="task-filter-input" name="email" type="email" maxlength="120" required value="${escapeHTML(studyHubProfile?.email || "")}" placeholder="name@example.com"></label>
-                <div class="topic-actions"><button class="primary-btn" type="submit">${editing ? "Save Profile" : "Sign In"}</button><button class="action-btn" type="button" data-profile-close>Cancel</button></div>
+
+            <form class="studyhub-profile-modal"
+                id="studyHubProfileForm"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="studyHubProfileTitle">
+
+                <button type="button"
+                    class="studyhub-modal-close"
+                    data-profile-close
+                    aria-label="Close">×</button>
+
+                <div class="studyhub-modal-visual">
+                    <div class="studyhub-modal-orb orb-one"></div>
+                    <div class="studyhub-modal-orb orb-two"></div>
+
+                    <div class="studyhub-modal-brand">
+                        <span class="studyhub-brand-symbol">S</span>
+                        <span>STUDYHUB</span>
+                    </div>
+
+                    <div class="studyhub-modal-visual-content">
+                        <span class="studyhub-modal-tag">
+                            YOUR PERSONAL SPACE
+                        </span>
+
+                        <h2>Learn. Grow.<br>Achieve More.</h2>
+
+                        <p>
+                            Your learning journey, progress and goals
+                            — all in one place.
+                        </p>
+                    </div>
+
+                    <div class="studyhub-modal-visual-bottom">
+                        <span>✦</span> Your future starts here
+                    </div>
+                </div>
+
+                <div class="studyhub-modal-content">
+
+                    <div class="studyhub-modal-heading">
+                        <span class="studyhub-form-eyebrow">
+                            ${editing ? "ACCOUNT SETTINGS" : "GET STARTED"}
+                        </span>
+
+                        <h2 id="studyHubProfileTitle">
+                            ${editing ? "Edit your profile" : "Welcome back!"}
+                        </h2>
+
+                        <p>
+                            ${editing
+                                ? "Keep your personal information up to date."
+                                : "Enter your details to access your StudyHub profile."}
+                        </p>
+                    </div>
+
+                    <label class="studyhub-form-label">
+                        <span>Full Name</span>
+
+                        <div class="studyhub-input-wrap">
+                            <span class="studyhub-input-icon">♙</span>
+                            <input
+                                name="name"
+                                type="text"
+                                maxlength="60"
+                                value="${escapeHTML(studyHubProfile?.name || "")}"
+                                placeholder="Enter your full name"
+                                ${editing ? "" : "required"}
+                            >
+                        </div>
+                    </label>
+
+                    <label class="studyhub-form-label">
+                        <span>Email Address</span>
+
+                        <div class="studyhub-input-wrap">
+                            <span class="studyhub-input-icon">✉</span>
+                            <input
+                                name="email"
+                                type="email"
+                                maxlength="120"
+                                required
+                                value="${escapeHTML(studyHubProfile?.email || "")}"
+                                placeholder="name@example.com"
+                                ${editing ? "readonly" : ""}
+                            >
+                        </div>
+                    </label>
+
+                    <div class="studyhub-security-note">
+                        <span>ⓘ</span>
+                        <p>
+                            Same email se is browser par sign in karne par
+                            saved profile load hogi. Secure password login
+                            aur cloud sync ke liye backend zaroori hai.
+                        </p>
+                    </div>
+
+                    <button class="studyhub-submit-btn" type="submit">
+                        <span>${editing ? "Save Changes" : "Continue to StudyHub"}</span>
+                        <span>→</span>
+                    </button>
+
+                    <button type="button"
+                        class="studyhub-cancel-btn"
+                        data-profile-close>
+                        Cancel
+                    </button>
+
+                    <div class="studyhub-modal-terms">
+                        PERSONAL LEARNING SPACE · STUDYHUB
+                    </div>
+                </div>
             </form>
         </div>
     `;
+
     root.querySelector("input[name='name']")?.focus();
 }
+
 
 function closeStudyHubProfileModal() {
     const root = document.getElementById("studyHubProfileModalRoot");
@@ -11145,6 +12032,7 @@ function setupStudyHubProfileControl() {
             } else if (action === "logout") {
                 studyHubSignedIn = false;
                 try { sessionStorage.removeItem(STUDYHUB_SESSION_KEY); } catch (_) {}
+                studyHubActiveEmail = "";
                 renderStudyHubProfileControl();
             }
             return;
@@ -11161,14 +12049,32 @@ function setupStudyHubProfileControl() {
         if (event.target.id !== "studyHubProfilePhotoInput") return;
         const file = event.target.files?.[0];
         if (!file) return;
-        if (!file.type.startsWith("image/")) { alert("Image file select karo."); return; }
-        if (file.size > 2 * 1024 * 1024) { alert("Profile photo 2 MB se chhoti honi chahiye."); return; }
+        if (!file.type.startsWith("image/")) { alert("Select an image file."); return; }
+        if (file.size > 2 * 1024 * 1024) { alert("The profile photo must be smaller than 2 MB."); return; }
         const reader = new FileReader();
-        reader.onload = () => {
-            if (!studyHubProfile) return;
-            if (saveStudyHubProfile({ ...studyHubProfile, photo: String(reader.result || "") })) renderStudyHubProfileControl();
+        reader.onload = async () => {
+            try {
+                const source = new Image();
+                source.onload = async () => {
+                    const canvas = document.createElement("canvas");
+                    const scale = Math.min(1, 256 / Math.max(source.width, source.height));
+                    canvas.width = Math.max(1, Math.round(source.width * scale));
+                    canvas.height = Math.max(1, Math.round(source.height * scale));
+                    canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+                    const photoData = canvas.toDataURL("image/jpeg", 0.68);
+                    const user = studyHubFirebaseAuth?.currentUser;
+                    if (!user || !studyHubFirestore) throw new Error("Pehle apne StudyHub account mein sign in karo.");
+                    await studyHubFirestore.collection("users").doc(user.uid).set({ photoData, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+                    studyHubProfile = { ...(studyHubProfile || {}), photo: photoData };
+                    saveStudyHubProfile(studyHubProfile);
+                    renderStudyHubProfileControl();
+                    studyHubSetCloudStatus("Profile photo saved to your account", true);
+                };
+                source.onerror = () => alert("The image could not be opened. Try another photo.");
+                source.src = String(reader.result || "");
+            } catch (error) { console.error(error); alert(error.message || "The photo could not be saved."); }
         };
-        reader.onerror = () => alert("Photo read nahi ho payi.");
+        reader.onerror = () => alert("The photo could not be read.");
         reader.readAsDataURL(file);
         event.target.value = "";
     });
@@ -11179,16 +12085,27 @@ document.addEventListener("submit", event => {
     if (event.target.id !== "studyHubProfileForm") return;
     event.preventDefault();
     const data = new FormData(event.target);
-    const name = String(data.get("name") || "").trim();
+    const name = studyHubFormatProfileName(data.get("name"));
     const email = String(data.get("email") || "").trim();
-    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        alert("Valid name aur email enter karo.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        alert("Enter a valid email address.");
         return;
     }
-    const oldPhoto = studyHubProfile?.photo || "";
-    if (saveStudyHubProfile({ name, email, photo: oldPhoto })) {
+    const knownAccount = readStudyHubAccounts()[email.toLowerCase()];
+    if (!knownAccount && !name) {
+        alert("Enter your name to create a new profile.");
+        return;
+    }
+    const normalizedEmail = email.toLowerCase();
+    studyHubAccounts = readStudyHubAccounts();
+    const existingAccount = studyHubAccounts[normalizedEmail];
+    const profileToSave = existingAccount
+        ? { ...existingAccount, email: normalizedEmail }
+        : { name, email: normalizedEmail, photo: "" };
+
+    if (saveStudyHubProfile(profileToSave)) {
         studyHubSignedIn = true;
-        try { sessionStorage.setItem(STUDYHUB_SESSION_KEY, "true"); } catch (_) {}
+        try { sessionStorage.setItem(STUDYHUB_SESSION_KEY, normalizedEmail); } catch (_) {}
         closeStudyHubProfileModal();
         renderStudyHubProfileControl();
     }
@@ -11219,211 +12136,7 @@ document.addEventListener("keydown", event => {
     }
 });
 
-// ---------- 7-DAY WEATHER (Open-Meteo, no API key) ----------
-const STUDYHUB_WEATHER_LOCATION_KEY = "studyhub_weather_location_v1";
-let studyHubWeatherLocation = readStudyHubStorage(STUDYHUB_WEATHER_LOCATION_KEY, null);
-let studyHubWeatherLoadedAt = 0;
-let studyHubWeatherData = null;
-let studyHubWeatherLoading = false;
-let studyHubWeatherPermissionRequested = false;
-
-function studyHubWeatherCode(code) {
-    if (code === 0) return ["☀️", "Clear"];
-    if ([1, 2].includes(code)) return ["🌤️", "Mostly clear"];
-    if (code === 3) return ["☁️", "Cloudy"];
-    if ([45, 48].includes(code)) return ["🌫️", "Fog"];
-    if ([51, 53, 55, 56, 57].includes(code)) return ["🌦️", "Drizzle"];
-    if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return ["🌧️", "Rain"];
-    if ([71, 73, 75, 77, 85, 86].includes(code)) return ["❄️", "Snow"];
-    if ([95, 96, 99].includes(code)) return ["⛈️", "Thunderstorm"];
-    return ["🌡️", "Weather"];
-}
-
-function renderStudyHubWeatherLoading(message = "Loading live weather…") {
-    const mount = document.getElementById("studyHubWeatherMount");
-    if (mount) mount.innerHTML = `<div class="studyhub-weather-status">${escapeHTML(message)}</div>`;
-}
-
-function renderStudyHubWeatherLocationPrompt(message = "Location permission allow karo ya city search karo.") {
-    const mount = document.getElementById("studyHubWeatherMount");
-    if (!mount) return;
-    mount.innerHTML = `
-        <div class="studyhub-weather-status">
-            <strong>🌤️ 7-Day Weather</strong><span>${escapeHTML(message)}</span>
-            <form id="studyHubWeatherSearchForm" class="studyhub-weather-search">
-                <input class="task-filter-input" name="city" required maxlength="80" placeholder="Enter city, e.g. Jaunpur">
-                <button class="action-btn" type="submit">Find Weather</button>
-                <button class="action-btn" type="button" id="studyHubUseLocation">Use My Location</button>
-            </form>
-        </div>
-    `;
-}
-
-function renderStudyHubWeather(data, locationName) {
-    const mount = document.getElementById("studyHubWeatherMount");
-    if (!mount) return;
-    const current = data.current || {};
-    const daily = data.daily || {};
-    const currentCode = studyHubWeatherCode(Number(current.weather_code));
-    const days = (daily.time || []).slice(0, 7).map((date, index) => {
-        const day = new Date(`${date}T12:00:00`);
-        const code = studyHubWeatherCode(Number(daily.weather_code?.[index]));
-        const high = Math.round(Number(daily.temperature_2m_max?.[index]));
-        const low = Math.round(Number(daily.temperature_2m_min?.[index]));
-        const rain = daily.precipitation_probability_max?.[index];
-        return `
-            <div class="studyhub-weather-day">
-                <strong>${index === 0 ? "Today" : day.toLocaleDateString("en-IN", { weekday: "short" })}</strong>
-                <span class="studyhub-weather-icon">${code[0]}</span>
-                <span class="studyhub-weather-range">${Number.isFinite(high) ? high + "°" : "—"} / ${Number.isFinite(low) ? low + "°" : "—"}</span>
-                <small>${rain == null ? "" : `💧 ${Math.round(rain)}%`}</small>
-            </div>
-        `;
-    }).join("");
-    mount.innerHTML = `
-        <section class="studyhub-weather-panel" aria-label="Seven day weather forecast">
-            <div class="studyhub-weather-current">
-                <div><span class="studyhub-weather-kicker">LIVE WEATHER · ${escapeHTML(locationName || "Your location")}</span><div class="studyhub-weather-now"><span>${currentCode[0]}</span><strong>${Math.round(Number(current.temperature_2m))}°C</strong><span>${escapeHTML(currentCode[1])}</span></div></div>
-                <div class="studyhub-weather-metrics"><span>Feels ${Math.round(Number(current.apparent_temperature))}°C</span><span>Humidity ${Math.round(Number(current.relative_humidity_2m))}%</span><span>Wind ${Math.round(Number(current.wind_speed_10m))} km/h</span></div>
-                <div class="studyhub-weather-actions">
-                    <button type="button" class="studyhub-weather-location" id="studyHubUseLocation" title="Use current location">◎ My Location</button>
-                    <button type="button" class="studyhub-weather-refresh" id="studyHubWeatherRefresh" title="Refresh weather">↻</button>
-                </div>
-            </div>
-            <div class="studyhub-weather-week">${days}</div>
-            <small class="studyhub-weather-credit">Weather data: Open-Meteo · Forecast updates automatically</small>
-        </section>
-    `;
-}
-
-async function fetchStudyHubWeather(location, force = false) {
-    if (!location || studyHubWeatherLoading) return;
-    if (!force && studyHubWeatherData && Date.now() - studyHubWeatherLoadedAt < 10 * 60 * 1000) {
-        renderStudyHubWeather(studyHubWeatherData, location.name || "Your location");
-        return;
-    }
-    studyHubWeatherLoading = true;
-    renderStudyHubWeatherLoading("Getting current conditions and 7-day forecast…");
-    try {
-        const params = new URLSearchParams({
-            latitude: String(location.latitude),
-            longitude: String(location.longitude),
-            current: "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m",
-            daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-            forecast_days: "7",
-            timezone: "auto"
-        });
-        const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, { cache: "no-store" });
-        if (!response.ok) throw new Error(`Weather API returned ${response.status}`);
-        const data = await response.json();
-        if (!data.current || !Array.isArray(data.daily?.time)) throw new Error("Weather response was incomplete");
-        studyHubWeatherData = data;
-        studyHubWeatherLoadedAt = Date.now();
-        renderStudyHubWeather(data, location.name || "Your location");
-    } catch (error) {
-        console.warn("Weather API error:", error);
-        renderStudyHubWeatherLocationPrompt("Weather load nahi hua. Internet check karo ya city dobara search karo.");
-    } finally {
-        studyHubWeatherLoading = false;
-    }
-}
-
-function requestStudyHubWeatherByLocation(force = false) {
-    if (studyHubWeatherLocation && Number.isFinite(Number(studyHubWeatherLocation.latitude))) {
-        fetchStudyHubWeather(studyHubWeatherLocation, force);
-        return;
-    }
-    if (studyHubWeatherPermissionRequested) {
-        renderStudyHubWeatherLocationPrompt();
-        return;
-    }
-    studyHubWeatherPermissionRequested = true;
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-        renderStudyHubWeatherLocationPrompt("Browser location support nahi karta. Apni city search karo.");
-        return;
-    }
-    renderStudyHubWeatherLoading("Getting your location…");
-    navigator.geolocation.getCurrentPosition(position => {
-        studyHubWeatherLocation = {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            name: "Your location"
-        };
-        writeStudyHubStorage(STUDYHUB_WEATHER_LOCATION_KEY, studyHubWeatherLocation);
-        fetchStudyHubWeather(studyHubWeatherLocation, true);
-    }, error => {
-        const message = error.code === 1
-            ? "Location permission denied. Apni city search karo."
-            : "Location nahi mil payi. Apni city search karo.";
-        renderStudyHubWeatherLocationPrompt(message);
-    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 30 * 60 * 1000 });
-}
-
-pageContent.addEventListener("submit", async event => {
-    if (event.target.id !== "studyHubWeatherSearchForm") return;
-    event.preventDefault();
-    const city = String(new FormData(event.target).get("city") || "").trim();
-    if (!city) return;
-    renderStudyHubWeatherLoading(`Searching weather for ${city}…`);
-    try {
-        const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`);
-        if (!response.ok) throw new Error("Location search failed");
-        const result = await response.json();
-        const place = result.results?.[0];
-        if (!place) throw new Error("City not found");
-        studyHubWeatherLocation = {
-            latitude: place.latitude,
-            longitude: place.longitude,
-            name: [place.name, place.admin1, place.country].filter(Boolean).join(", ")
-        };
-        writeStudyHubStorage(STUDYHUB_WEATHER_LOCATION_KEY, studyHubWeatherLocation);
-        studyHubWeatherLoadedAt = 0;
-        fetchStudyHubWeather(studyHubWeatherLocation, true);
-    } catch (error) {
-        console.warn("Weather location search failed:", error);
-        renderStudyHubWeatherLocationPrompt("City nahi mili. Spelling check karke dobara try karo.");
-    }
-});
-
-pageContent.addEventListener("click", event => {
-    if (event.target.closest("#studyHubUseLocation")) {
-        studyHubWeatherLocation = null;
-        studyHubWeatherLoadedAt = 0;
-        studyHubWeatherPermissionRequested = false;
-        requestStudyHubWeatherByLocation(true);
-    } else if (event.target.closest("#studyHubWeatherRefresh")) {
-        studyHubWeatherLoadedAt = 0;
-        requestStudyHubWeatherByLocation(true);
-    }
-});
-
-// Keep the original page renderer and page layout; mount weather directly below the existing header on Dashboard.
-const studyHubOriginalRenderPage = renderPage;
-renderPage = function (pageName) {
-    studyHubOriginalRenderPage(pageName);
-    if (pageName === "dashboard") {
-        const dateElement = pageContent.querySelector(".page-date");
-        if (dateElement && !dateElement.querySelector(".studyhub-date-label")) {
-            const dateText = dateElement.textContent.trim();
-            dateElement.innerHTML = `<span class="studyhub-date-label">${escapeHTML(dateText)}</span>`;
-        }
-        const header = pageContent.querySelector(".page-header");
-        if (header && !document.getElementById("studyHubWeatherMount")) {
-            header.insertAdjacentHTML("afterend", `<div id="studyHubWeatherMount" class="studyhub-weather-mount"></div>`);
-        }
-        if (studyHubWeatherLocation) fetchStudyHubWeather(studyHubWeatherLocation);
-        else requestStudyHubWeatherByLocation();
-    }
-};
-
-if (typeof setInterval === "function") {
-    setInterval(() => {
-        if (currentPage === "dashboard" && studyHubWeatherLocation) {
-            studyHubWeatherLoadedAt = 0;
-            fetchStudyHubWeather(studyHubWeatherLocation, true);
-        }
-    }, 30 * 60 * 1000);
-}
+// Weather section removed as requested.
 
 // ---------- ADDED STYLES: scoped only to new components ----------
 (function addStudyHubEnhancementStyles() {
@@ -11432,49 +12145,339 @@ if (typeof setInterval === "function") {
     style.id = "studyhub-enhancement-styles";
     style.textContent = `
         .studyhub-date-label { display:block; font-size:1.12rem; font-weight:750; line-height:1.4; }
-        .studyhub-weather-mount { width:100%; margin:0 0 18px; }
-        .studyhub-weather-panel { width:100%; box-sizing:border-box; padding:16px; border:1px solid var(--border-color, rgba(128,128,128,.2)); border-radius:14px; background:var(--card-bg, var(--panel-bg, transparent)); }
-        .studyhub-weather-current { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
-        .studyhub-weather-kicker { font-size:.72rem; letter-spacing:.08em; opacity:.7; font-weight:700; }
-        .studyhub-weather-now { display:flex; align-items:center; gap:10px; margin-top:5px; }
-        .studyhub-weather-now > span:first-child { font-size:1.8rem; }
-        .studyhub-weather-now strong { font-size:1.8rem; }
-        .studyhub-weather-metrics { display:flex; flex-wrap:wrap; gap:8px 14px; font-size:.86rem; opacity:.85; }
-        .studyhub-weather-refresh { border:1px solid var(--border-color, #888); border-radius:9px; padding:7px 11px; background:transparent; color:inherit; cursor:pointer; font-size:1.1rem; }
-        .studyhub-weather-actions { display:flex; align-items:center; gap:8px; }
-        .studyhub-weather-location { border:1px solid var(--border-color, #888); border-radius:9px; padding:7px 10px; background:transparent; color:inherit; cursor:pointer; font:inherit; font-size:.82rem; }
-        .studyhub-weather-week { display:grid; grid-template-columns:repeat(7,minmax(72px,1fr)); gap:8px; margin-top:14px; overflow-x:auto; }
-        .studyhub-weather-day { min-width:0; padding:10px 6px; border:1px solid var(--border-color, rgba(128,128,128,.18)); border-radius:10px; display:flex; align-items:center; flex-direction:column; gap:5px; text-align:center; }
-        .studyhub-weather-day strong { font-size:.88rem; }
-        .studyhub-weather-icon { font-size:1.4rem; }
-        .studyhub-weather-range { font-weight:700; font-size:.84rem; white-space:nowrap; }
-        .studyhub-weather-day small,.studyhub-weather-credit { font-size:.72rem; opacity:.7; }
-        .studyhub-weather-credit { display:block; margin-top:10px; }
-        .studyhub-weather-status { padding:15px; border:1px solid var(--border-color, rgba(128,128,128,.2)); border-radius:12px; display:grid; gap:9px; }
-        .studyhub-weather-search { display:flex; flex-wrap:wrap; gap:8px; }
-        .studyhub-weather-search input { flex:1 1 190px; min-width:140px; }
-        .studyhub-manager-form { display:grid; gap:12px; margin:12px 0 18px; }
-        .studyhub-manager-form label,.studyhub-profile-modal label { display:grid; gap:6px; font-weight:600; }
-        .studyhub-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-        .studyhub-profile-control { position:relative; display:inline-flex; align-items:center; margin-inline-start:10px; z-index:100; }
-        .studyhub-profile-button { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--border-color, rgba(128,128,128,.25)); border-radius:999px; background:var(--card-bg, transparent); color:inherit; padding:5px 10px 5px 5px; cursor:pointer; font:inherit; }
-        .studyhub-profile-initials,.studyhub-profile-photo { width:32px; height:32px; flex:0 0 32px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; object-fit:cover; background:var(--accent-color, #6657d9); color:#fff; font-weight:700; }
-        .studyhub-profile-name { max-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-        .studyhub-profile-menu { position:absolute; top:calc(100% + 9px); right:0; width:220px; padding:8px; background:var(--card-bg, #fff); color:var(--text-color, inherit); border:1px solid var(--border-color, rgba(128,128,128,.25)); border-radius:12px; box-shadow:0 14px 36px rgba(0,0,0,.16); }
-        .studyhub-profile-menu[hidden] { display:none; }
-        .studyhub-profile-menu button { display:block; width:100%; padding:10px; text-align:left; border:0; border-radius:8px; color:inherit; background:transparent; cursor:pointer; font:inherit; }
-        .studyhub-profile-menu button:hover { background:rgba(128,128,128,.12); }
-        .studyhub-profile-menu .studyhub-logout-button { color:#c0392b; }
-        .studyhub-profile-summary { display:flex; align-items:center; gap:9px; padding:8px 6px 12px; border-bottom:1px solid var(--border-color, rgba(128,128,128,.2)); margin-bottom:5px; }
-        .studyhub-profile-summary div { display:grid; min-width:0; }
-        .studyhub-profile-summary small,.studyhub-profile-hint { opacity:.7; overflow-wrap:anywhere; font-size:.78rem; }
-        .studyhub-modal-backdrop { position:fixed; inset:0; z-index:9999; display:grid; place-items:center; padding:16px; background:rgba(0,0,0,.55); }
-        .studyhub-profile-modal { width:min(440px,100%); max-height:90vh; overflow:auto; display:grid; gap:13px; padding:22px; border-radius:16px; background:var(--card-bg, #fff); color:var(--text-color, #222); box-shadow:0 20px 60px rgba(0,0,0,.25); position:relative; }
-        .studyhub-modal-close { position:absolute; top:10px; right:12px; border:0; background:transparent; color:inherit; font-size:1.5rem; cursor:pointer; }
-        @media(max-width:700px) { .studyhub-weather-week { grid-template-columns:repeat(7,82px); } .studyhub-form-grid { grid-template-columns:1fr; } .studyhub-profile-name { display:none; } }
     `;
     document.head.appendChild(style);
 })();
+
+// =====================================
+// FIREBASE AUTH + CLOUD SYNC
+// =====================================
+const studyHubFirebaseConfig = {
+  apiKey: "AIzaSyDfm1l5ZKLRB9T03IaEnc479VjW9DBVDjI",
+  authDomain: "studyhub-7c95b.firebaseapp.com",
+  projectId: "studyhub-7c95b",
+  storageBucket: "studyhub-7c95b.firebasestorage.app",
+  messagingSenderId: "347406033560",
+  appId: "1:347406033560:web:697df5b70c514568efe6ed"
+};
+
+let studyHubFirebaseAuth = null;
+let studyHubFirestore = null;
+let studyHubCloudUnsubscribe = null;
+let studyHubApplyingCloudData = false;
+let studyHubAuthMode = "login";
+
+try {
+  if (window.firebase && !firebase.apps.length) firebase.initializeApp(studyHubFirebaseConfig);
+  if (window.firebase) {
+    studyHubFirebaseAuth = firebase.auth();
+    studyHubFirestore = firebase.firestore();
+  }
+} catch (error) {
+  console.error("StudyHub Firebase initialization failed:", error);
+}
+
+function studyHubGetSyncData() {
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key || !key.startsWith("studyhub_") || key === STUDYHUB_ACCOUNTS_KEY || key === STUDYHUB_SESSION_KEY) continue;
+    try { data[key] = localStorage.getItem(key); } catch (_) {}
+  }
+  return data;
+}
+
+async function studyHubPushCloudData() {
+  const user = studyHubFirebaseAuth?.currentUser;
+  if (!user || !studyHubFirestore || studyHubApplyingCloudData) return;
+  try {
+    await studyHubFirestore.collection("users").doc(user.uid).collection("appData").doc("main")
+      .set({ values: studyHubGetSyncData(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    studyHubSetCloudStatus("Synced across devices", true);
+  } catch (error) {
+    console.error("StudyHub cloud save failed:", error);
+    studyHubSetCloudStatus("Sync error — check connection", false);
+  }
+}
+
+function studyHubSetCloudStatus(message, success) {
+  // Cloud sync runs silently; no floating status badge is shown in the UI.
+  const status = document.getElementById("studyHubCloudStatus");
+  if (status) status.remove();
+}
+
+function studyHubStartCloudSync(user) {
+  if (studyHubCloudUnsubscribe) studyHubCloudUnsubscribe();
+  const ref = studyHubFirestore.collection("users").doc(user.uid).collection("appData").doc("main");
+  studyHubSetCloudStatus("Connecting your StudyHub data…", true);
+  studyHubCloudUnsubscribe = ref.onSnapshot(async snapshot => {
+    if (!snapshot.exists || !snapshot.data()?.values) {
+      await studyHubPushCloudData();
+      return;
+    }
+    const values = snapshot.data().values || {};
+    studyHubApplyingCloudData = true;
+    try {
+      Object.entries(values).forEach(([key, value]) => {
+        if (key.startsWith("studyhub_") && key !== STUDYHUB_ACCOUNTS_KEY && key !== STUDYHUB_SESSION_KEY && typeof value === "string") {
+          localStorage.setItem(key, value);
+        }
+      });
+      if (typeof loadSyllabusData === "function") { try { syllabusData = loadSyllabusData(); } catch (_) {} }
+      const isModalOpen = Boolean(document.querySelector(".modal-overlay, .pdf-viewer-overlay"));
+      if (!isModalOpen && typeof currentPage !== "undefined" && typeof renderPage === "function") renderPage(currentPage);
+      studyHubSetCloudStatus("Synced across devices", true);
+    } finally {
+      studyHubApplyingCloudData = false;
+    }
+  }, error => {
+    console.error("StudyHub cloud listener error:", error);
+    studyHubSetCloudStatus("Sync error — check Firebase Rules", false);
+  });
+}
+
+// Observe app data saved by existing StudyHub modules; do not alter their storage logic.
+const studyHubOriginalLocalStorageSetItem = Storage.prototype.setItem;
+Storage.prototype.setItem = function(key, value) {
+  studyHubOriginalLocalStorageSetItem.call(this, key, value);
+  if (this === window.localStorage && String(key).startsWith("studyhub_") && !studyHubApplyingCloudData) {
+    clearTimeout(window.__studyHubCloudSaveTimer);
+    window.__studyHubCloudSaveTimer = setTimeout(studyHubPushCloudData, 700);
+  }
+};
+
+function studyHubFormatProfileName(value) {
+  const cleaned = String(value || "").trim().replace(/\s+/g, " ").slice(0, 15).toLowerCase();
+  return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : "";
+}
+
+function openStudyHubProfileModal() {
+  let root = document.getElementById("studyHubProfileModalRoot");
+  if (!root) { root = document.createElement("div"); root.id = "studyHubProfileModalRoot"; document.body.appendChild(root); }
+
+  // Signed-in users get a real profile editor (name is saved to Firebase Auth + Firestore).
+  if (studyHubSignedIn && studyHubFirebaseAuth?.currentUser && studyHubFirestore) {
+    const currentName = studyHubFormatProfileName(studyHubProfile?.name || studyHubFirebaseAuth.currentUser.displayName || "");
+    root.innerHTML = `
+      <div class="studyhub-modal-backdrop" data-profile-close>
+        <form class="studyhub-profile-modal" id="studyHubEditProfileForm" role="dialog" aria-modal="true">
+          <button type="button" class="studyhub-modal-close" data-profile-close aria-label="Close">×</button>
+          <div class="studyhub-modal-visual"><div class="studyhub-modal-brand"><span class="studyhub-brand-symbol">S</span><span>STUDYHUB</span></div><div class="studyhub-modal-visual-content"><span class="studyhub-modal-tag">ACCOUNT SETTINGS</span><h2>Edit your profile</h2><p>Update your name shown on your StudyHub account.</p></div></div>
+          <div class="studyhub-modal-content">
+            <div class="studyhub-modal-heading"><span class="studyhub-form-eyebrow">PROFILE DETAILS</span><h2>Edit Profile</h2><p>Your changes will sync to your account.</p></div>
+            <label class="studyhub-form-label"><span>Full Name (max 15 characters)</span><div class="studyhub-input-wrap"><span class="studyhub-input-icon">♙</span><input name="name" type="text" maxlength="15" minlength="2" required autocomplete="name" value="${escapeHTML(currentName)}" placeholder="Enter your name"></div></label>
+            <label class="studyhub-form-label"><span>Email Address</span><div class="studyhub-input-wrap"><span class="studyhub-input-icon">✉</span><input type="email" readonly value="${escapeHTML(studyHubProfile?.email || studyHubFirebaseAuth.currentUser.email || "")}"></div></label>
+            <p id="studyHubEditProfileError" role="alert" style="color:#dc2626;font-size:13px;min-height:18px"></p>
+            <button class="studyhub-submit-btn" type="submit"><span>Save Changes</span><span>→</span></button>
+            <button type="button" class="studyhub-cancel-btn" data-profile-close>Cancel</button>
+            <div class="studyhub-modal-terms">PERSONAL LEARNING SPACE · STUDYHUB</div>
+          </div>
+        </form>
+      </div>`;
+    const editForm = root.querySelector("#studyHubEditProfileForm");
+    const nameInput = editForm.querySelector("input[name='name']");
+    nameInput?.focus();
+    nameInput?.addEventListener("blur", () => { nameInput.value = studyHubFormatProfileName(nameInput.value); });
+    editForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const saveButton = editForm.querySelector("button[type='submit']");
+      const errorBox = root.querySelector("#studyHubEditProfileError");
+      const updatedName = studyHubFormatProfileName(nameInput.value);
+      if (updatedName.length < 2) { errorBox.textContent = "Name must be between 2 and 15 characters."; return; }
+      saveButton.disabled = true;
+      errorBox.textContent = "Saving…";
+      try {
+        const user = studyHubFirebaseAuth.currentUser;
+        if (!user) throw new Error("Session expire ho gaya. Dobara sign in karo.");
+        await user.updateProfile({ displayName: updatedName });
+        await studyHubFirestore.collection("users").doc(user.uid).set({ name: updatedName, email: user.email || "", updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        studyHubProfile = { ...(studyHubProfile || {}), name: updatedName, email: user.email || "", photo: studyHubProfile?.photo || "" };
+        saveStudyHubProfile(studyHubProfile);
+        renderStudyHubProfileControl();
+        closeStudyHubProfileModal();
+        studyHubSetCloudStatus("Profile name updated", true);
+      } catch (error) {
+        console.error("StudyHub profile name update failed:", error);
+        errorBox.textContent = error.message || "Name update nahi ho paya. Dobara try karo.";
+      } finally { saveButton.disabled = false; }
+    });
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="studyhub-modal-backdrop" data-profile-close>
+      <form class="studyhub-profile-modal" id="studyHubFirebaseAuthForm" role="dialog" aria-modal="true">
+        <button type="button" class="studyhub-modal-close" data-profile-close aria-label="Close">×</button>
+        <div class="studyhub-modal-visual"><div class="studyhub-modal-brand"><span class="studyhub-brand-symbol">S</span><span>STUDYHUB</span></div><div class="studyhub-modal-visual-content"><span class="studyhub-modal-tag">YOUR PERSONAL SPACE</span><h2>Learn. Grow.<br>Achieve More.</h2><p>Your study progress, synced securely across your devices.</p></div></div>
+        <div class="studyhub-modal-content">
+          <div class="studyhub-modal-heading"><span class="studyhub-form-eyebrow">FIREBASE ACCOUNT</span><h2 id="studyHubFirebaseAuthTitle">Sign in to StudyHub</h2><p id="studyHubFirebaseAuthDescription">Welcome back! Sign in to continue your learning journey.</p></div>
+          <label class="studyhub-form-label" id="studyHubNameField"><span>Full Name</span><div class="studyhub-input-wrap"><span class="studyhub-input-icon">♙</span><input name="name" type="text" maxlength="15" minlength="2" placeholder="Your name (max 15 characters)" autocomplete="name"></div></label>
+          <label class="studyhub-form-label"><span>Email Address</span><div class="studyhub-input-wrap"><span class="studyhub-input-icon">✉</span><input name="email" type="email" required maxlength="120" placeholder="you@example.com" autocomplete="email"></div></label>
+          <label class="studyhub-form-label"><span>Password</span><div class="studyhub-input-wrap"><span class="studyhub-input-icon">●</span><input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Enter your password"><button type="button" class="studyhub-password-toggle" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+          <p id="studyHubAuthError" role="alert" style="color:#dc2626;font-size:13px;min-height:18px"></p>
+          <button class="studyhub-submit-btn" type="submit"><span id="studyHubAuthSubmitText">Sign In</span><span>→</span></button>
+          <button type="button" id="studyHubAuthSwitch" class="studyhub-cancel-btn">New here? Create account</button>
+          <div class="studyhub-modal-terms">PASSWORDS ARE SECURELY HANDLED BY FIREBASE AUTHENTICATION</div>
+        </div>
+      </form>
+    </div>`;
+  studyHubAuthMode = "login";
+  root.querySelector("#studyHubNameField").hidden = true;
+  root.querySelector("#studyHubNameField input").required = false;
+  const form = root.querySelector("form");
+
+  // Password visibility toggle (bind after each modal render).
+  const passwordInput = form.querySelector("input[name='password']");
+  const passwordToggle = form.querySelector(".studyhub-password-toggle");
+  if (passwordInput && passwordToggle) {
+    passwordToggle.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const willShow = passwordInput.type === "password";
+      passwordInput.type = willShow ? "text" : "password";
+      passwordToggle.classList.toggle("is-visible", willShow);
+      passwordToggle.setAttribute("aria-label", willShow ? "Hide password" : "Show password");
+      passwordToggle.setAttribute("aria-pressed", String(willShow));
+      passwordInput.focus({ preventScroll: true });
+    });
+  }
+
+  const switchMode = () => {
+    studyHubAuthMode = studyHubAuthMode === "login" ? "register" : "login";
+    root.querySelector("#studyHubFirebaseAuthTitle").textContent = studyHubAuthMode === "login" ? "Sign in to StudyHub" : "Create your account";
+    root.querySelector("#studyHubFirebaseAuthDescription").textContent = studyHubAuthMode === "login" ? "Use the same email and password on every device." : "Join StudyHub and keep your learning progress synced across devices.";
+    root.querySelector("#studyHubNameField").hidden = studyHubAuthMode !== "register";
+    root.querySelector("#studyHubNameField input").required = studyHubAuthMode === "register";
+    root.querySelector("#studyHubAuthSubmitText").textContent = studyHubAuthMode === "login" ? "Sign In" : "Create Account";
+    root.querySelector("#studyHubAuthSwitch").textContent = studyHubAuthMode === "login" ? "New here? Create account" : "Already have an account? Sign in";
+    root.querySelector("#studyHubAuthError").textContent = "";
+  };
+  root.querySelector("#studyHubAuthSwitch").addEventListener("click", switchMode);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = form.querySelector("button[type='submit']");
+    const data = new FormData(form);
+    const email = String(data.get("email") || "").trim().toLowerCase();
+    const password = String(data.get("password") || "");
+    const name = String(data.get("name") || "").trim();
+    const errorBox = root.querySelector("#studyHubAuthError");
+    if (!studyHubFirebaseAuth) {
+      errorBox.textContent = "Firebase Authentication could not connect. Check your internet connection and Firebase SDK scripts.";
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { errorBox.textContent = "Enter a valid email address."; return; }
+    if (password.length < 6) { errorBox.textContent = "Password must be at least 6 characters long."; return; }
+    if (studyHubAuthMode === "register" && (name.length < 2 || name.length > 15)) { errorBox.textContent = "Name must be between 2 and 15 characters."; return; }
+    button.disabled = true;
+    errorBox.textContent = "Please wait…";
+    try {
+      let credential;
+      let profileName = name;
+      if (studyHubAuthMode === "register") {
+        credential = await studyHubFirebaseAuth.createUserWithEmailAndPassword(email, password);
+        await credential.user.updateProfile({ displayName: name });
+        if (studyHubFirestore) {
+          try {
+            await studyHubFirestore.collection("users").doc(credential.user.uid).set({
+              name, email: credential.user.email, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+          } catch (profileSaveError) {
+            console.warn("StudyHub profile document could not be saved; authentication will continue.", profileSaveError);
+          }
+        }
+      } else {
+        credential = await studyHubFirebaseAuth.signInWithEmailAndPassword(email, password);
+        let savedName = "";
+        if (studyHubFirestore) {
+          try {
+            const profileSnap = await studyHubFirestore.collection("users").doc(credential.user.uid).get();
+            savedName = profileSnap.exists ? String(profileSnap.data().name || "").trim() : "";
+          } catch (profileReadError) {
+            console.warn("StudyHub profile document could not be read; using Firebase account details.", profileReadError);
+          }
+        }
+        profileName = String(credential.user.displayName || savedName || email.split("@")[0] || "StudyHub User").trim();
+        if (!credential.user.displayName) {
+          try { await credential.user.updateProfile({ displayName: profileName }); } catch (_) {}
+        }
+        if (studyHubFirestore) {
+          try {
+            await studyHubFirestore.collection("users").doc(credential.user.uid).set({
+              name: profileName, email: credential.user.email || email,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+          } catch (profileSaveError) {
+            console.warn("StudyHub profile document could not be updated; authentication will continue.", profileSaveError);
+          }
+        }
+      }
+      closeStudyHubProfileModal();
+    } catch (error) {
+      console.error("StudyHub authentication error:", error);
+      const messages = {
+        "auth/email-already-in-use": "An account already exists with this email. Please sign in.",
+        "auth/invalid-email": "The email address is invalid.",
+        "auth/weak-password": "Password must be at least 6 characters long.",
+        "auth/user-not-found": "Account not found. Please create an account first.",
+        "auth/wrong-password": "Incorrect password.",
+        "auth/invalid-credential": "Incorrect email or password.",
+        "auth/too-many-requests": "Too many attempts. Please try again later."
+      };
+      errorBox.textContent = messages[error.code] || error.message || "Sign-in failed. Please try again.";
+    } finally { button.disabled = false; }
+  });
+}
+
+if (studyHubFirebaseAuth) {
+  studyHubFirebaseAuth.onAuthStateChanged(async user => {
+    if (!user) {
+      if (studyHubCloudUnsubscribe) studyHubCloudUnsubscribe();
+      studyHubCloudUnsubscribe = null;
+      studyHubSignedIn = false;
+      studyHubActiveEmail = "";
+      studyHubProfile = null;
+      try { sessionStorage.removeItem(STUDYHUB_SESSION_KEY); } catch (_) {}
+      renderStudyHubProfileControl();
+      studyHubSetCloudStatus("Sign in to sync your data", false);
+      return;
+    }
+    try {
+      let profileData = {};
+      if (studyHubFirestore) {
+        try {
+          const profileSnap = await studyHubFirestore.collection("users").doc(user.uid).get();
+          if (profileSnap.exists) profileData = profileSnap.data() || {};
+        } catch (profileReadError) {
+          console.warn("StudyHub profile read failed; using Firebase account details.", profileReadError);
+        }
+      }
+      const displayName = studyHubFormatProfileName(user.displayName || profileData.name || (user.email || "").split("@")[0] || "StudyHub User");
+      if (!user.displayName) {
+        try { await user.updateProfile({ displayName }); } catch (profileUpdateError) {
+          console.warn("Firebase display name update failed.", profileUpdateError);
+        }
+      }
+      studyHubActiveEmail = user.email || "";
+      studyHubProfile = { name: displayName, email: user.email || "", photo: String(profileData.photoData || profileData.photo || user.photoURL || "") };
+      saveStudyHubProfile(studyHubProfile);
+      studyHubSignedIn = true;
+      try { sessionStorage.setItem(STUDYHUB_SESSION_KEY, user.email || ""); } catch (_) {}
+      renderStudyHubProfileControl();
+      if (studyHubFirestore) studyHubStartCloudSync(user);
+    } catch (error) {
+      console.error("StudyHub profile load failed:", error);
+      // Authentication remains valid even if optional profile/cloud data cannot load.
+      studyHubActiveEmail = user.email || "";
+      studyHubProfile = { name: studyHubFormatProfileName(user.displayName || (user.email || "").split("@")[0] || "StudyHub User"), email: user.email || "", photo: user.photoURL || "" };
+      saveStudyHubProfile(studyHubProfile);
+      studyHubSignedIn = true;
+      try { sessionStorage.setItem(STUDYHUB_SESSION_KEY, user.email || ""); } catch (_) {}
+      renderStudyHubProfileControl();
+      studyHubSetCloudStatus("Signed in — cloud sync unavailable", false);
+    }
+  });
+}
 
 // The profile button sits beside the existing global search in the existing navbar.
 setupStudyHubProfileControl();
@@ -11492,6 +12495,16 @@ try {
 }
 
 applyTheme(savedTheme);
+try {
+  const savedBg = JSON.parse(localStorage.getItem("studyhub_custom_background_v1") || "null");
+  if (savedBg) {
+    const bgValue = savedBg.mode === "solid" ? savedBg.first : `linear-gradient(${Math.max(0, Math.min(360, Number(savedBg.angle) || 0))}deg, ${savedBg.first}, ${savedBg.second})`;
+    document.documentElement.style.setProperty("--bg", bgValue);
+    document.body.style.background = bgValue;
+  }
+  const savedText = localStorage.getItem("studyhub_custom_text_v1");
+  if (savedText) document.documentElement.style.setProperty("--text", savedText);
+} catch (e) { console.warn("Saved appearance could not be restored:", e); }
 
 renderPage("dashboard");
 
@@ -11503,7 +12516,7 @@ startCalendarReminderChecker();
 // =====================================
 // STUDYHUB FINAL FIXES
 // Online Quiz API, Projects page, Wake Lock,
-// single profile control and dashboard weather.
+// single profile control.
 // Existing app shell and other modules are preserved.
 // =====================================
 
@@ -11596,13 +12609,9 @@ releaseStudyHubScreenWakeLock = async function () {
 const studyHubOriginalRenderTimerFinal = renderTimerPage;
 renderTimerPage = function () {
     let html = studyHubOriginalRenderTimerFinal();
-    const statusStart = html.indexOf('id="timerStatus"');
-    const statusEnd = statusStart >= 0 ? html.indexOf("</p>", statusStart) : -1;
-    if (statusEnd >= 0 && !html.includes('id="studyHubWakeLockStatus"')) {
-        html = html.slice(0, statusEnd + 4) +
-            '<small id="studyHubWakeLockStatus" class="studyhub-wake-status" role="status" aria-live="polite"></small>' +
-            html.slice(statusEnd + 4);
-    }
+    // Keep the timer display clean by removing the extra status/helper copy.
+    html = html.replace(/<p\s+class="timer-status"\s+id="timerStatus">[\s\S]*?<\/p>/i, "");
+    html = html.replace(/<small\s+id="studyHubWakeLockStatus"[^>]*><\/small>/i, "");
     return html;
 };
 
@@ -11824,7 +12833,7 @@ let studyHubEditingProjectId = null;
 
 function saveStudyHubProjects() {
     if (!writeStudyHubStorage(STUDYHUB_PROJECTS_STORAGE_KEY, studyHubProjects)) {
-        alert("Project save nahi hua. Browser storage check karo.");
+        alert("The project could not be saved. Check your browser storage.");
         return false;
     }
     return true;
@@ -11832,7 +12841,7 @@ function saveStudyHubProjects() {
 
 function renderProjectsPage() {
     const projects = studyHubProjects.map(project => `
-        <article class="panel" data-searchable>
+        <article class="panel studyhub-project-card" data-searchable>
             <div class="calendar-heading-row">
                 <div><span class="badge">${escapeHTML(project.status || "Planning")}</span><h3 class="panel-title" style="margin-top:8px">${escapeHTML(project.title)}</h3></div>
                 <div class="topic-actions">
@@ -11870,7 +12879,7 @@ function renderProjectsPage() {
                 <div class="topic-actions"><button class="primary-btn" type="submit" id="studyHubProjectSubmit">Add Project</button><button class="action-btn" type="button" id="studyHubProjectCancel" hidden>Cancel Edit</button></div>
             </form>
         </div>
-        <div class="resource-grid">${projects || `<div class="empty-syllabus"><h3>No Projects Yet</h3><p>Upar form se apna pehla project add karo.</p></div>`}</div>
+        <div class="studyhub-project-grid">${projects || `<div class="empty-syllabus"><h3>No Projects Yet</h3><p>Upar form se apna pehla project add karo.</p></div>`}</div>
     `;
 }
 
@@ -11901,7 +12910,7 @@ pageContent.addEventListener("submit", event => {
         try {
             const parsed = new URL(urlText);
             if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Invalid protocol");
-        } catch (_) { alert("Project URL mein valid http/https link enter karo."); return; }
+        } catch (_) { alert("Enter a valid HTTP/HTTPS project URL."); return; }
     }
     const id = String(data.get("projectId") || "");
     const project = {
@@ -11972,40 +12981,7 @@ renderDashboardPage = function () {
     return studyHubOriginalDashboardFinal().replace("Detailed report", "View Projects");
 };
 
-// ---------- DASHBOARD WEATHER: current browser location ----------
-// Geolocation only works on HTTPS or localhost in modern browsers.
-// Keep the existing Open-Meteo seven-day forecast and request a fresher location fix.
-const studyHubOriginalRequestWeatherByLocation = requestStudyHubWeatherByLocation;
-requestStudyHubWeatherByLocation = function (force = false) {
-    if (studyHubWeatherLocation && Number.isFinite(Number(studyHubWeatherLocation.latitude))) {
-        return fetchStudyHubWeather(studyHubWeatherLocation, force);
-    }
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-        renderStudyHubWeatherLocationPrompt("Current location ke liye browser location permission chahiye. City search bhi kar sakte ho.");
-        return;
-    }
-    if (studyHubWeatherPermissionRequested && !force) {
-        renderStudyHubWeatherLocationPrompt();
-        return;
-    }
-    studyHubWeatherPermissionRequested = true;
-    renderStudyHubWeatherLoading("Current location detect ho rahi hai…");
-    navigator.geolocation.getCurrentPosition(position => {
-        studyHubWeatherLocation = {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            name: "Your current location"
-        };
-        writeStudyHubStorage(STUDYHUB_WEATHER_LOCATION_KEY, studyHubWeatherLocation);
-        studyHubWeatherLoadedAt = 0;
-        fetchStudyHubWeather(studyHubWeatherLocation, true);
-    }, error => {
-        const message = error.code === 1
-            ? "Location permission blocked hai. Browser address bar se Location = Allow karo, phir Use My Location dabao."
-            : "Current location nahi mil payi. Location/GPS on karo ya city search karo.";
-        renderStudyHubWeatherLocationPrompt(message);
-    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 5 * 60 * 1000 });
-};
+// Dashboard weather removed as requested.
 
 // ---------- FINAL RENDER HOOKS ----------
 const studyHubRenderPageBeforeFinalFix = renderPage;
@@ -12028,11 +13004,6 @@ renderPage = function (pageName) {
     style.textContent = `
         .studyhub-wake-status { display:block; margin-top:8px; font-size:.78rem; line-height:1.45; opacity:.78; }
         .studyhub-api-credit { display:block; margin-top:10px; opacity:.7; font-size:.75rem; }
-        .studyhub-weather-actions { display:flex; align-items:center; gap:8px; }
-        .studyhub-weather-location { border:1px solid var(--border-color, #888); border-radius:9px; padding:7px 10px; background:transparent; color:inherit; cursor:pointer; font:inherit; font-size:.82rem; }
-        #studyHubProjectManager { margin-bottom:18px; }
-        #studyHubProjectForm textarea { width:100%; box-sizing:border-box; min-height:76px; resize:vertical; }
-        #studyHubProjectManager .topic-actions { display:flex; flex-wrap:wrap; gap:8px; }
     `;
     document.head.appendChild(style);
 })();
@@ -12064,10 +13035,10 @@ renderStudyHubProfileControl = function () {
         const avatar = studyHubProfile.photo
             ? `<img src="${studyHubProfile.photo}" alt="Profile photo" class="studyhub-profile-photo">`
             : `<span class="studyhub-profile-user-icon" aria-hidden="true">&#128100;</span>`;
-        button.innerHTML = `${avatar}<span class="studyhub-profile-name">${escapeHTML(studyHubProfile.name || "Profile")}</span><span aria-hidden="true">▾</span>`;
+        button.innerHTML = `${avatar}<span class="studyhub-profile-name">${escapeHTML(String(studyHubProfile.name || "Profile").slice(0, 15))}</span><span aria-hidden="true">▾</span>`;
         button.setAttribute("aria-label", "Open profile menu");
         menu.innerHTML = `
-            <div class="studyhub-profile-summary">${avatar}<div><strong>${escapeHTML(studyHubProfile.name || "User")}</strong><small>${escapeHTML(studyHubProfile.email || "Local profile")}</small></div></div>
+            <div class="studyhub-profile-summary">${avatar}<div><strong>${escapeHTML(String(studyHubProfile.name || "User").slice(0, 15))}</strong><small>${escapeHTML(studyHubProfile.email || "Local profile")}</small></div></div>
             <button type="button" data-profile-action="edit">Edit Profile</button>
             <button type="button" data-profile-action="photo">Change Profile Photo</button>
             ${studyHubProfile.photo ? `<button type="button" data-profile-action="remove-photo">Remove Photo</button>` : ""}
@@ -12215,7 +13186,7 @@ renderStudyHubProfileControl();
     // Capture this control's clicks so the earlier generic handler cannot toggle it twice.
     if (profileControl && !profileControl.dataset.step2ClickHandler) {
         profileControl.dataset.step2ClickHandler = "true";
-        profileControl.addEventListener("click", event => {
+        profileControl.addEventListener("click", async event => {
             const actionButton = event.target.closest?.("[data-profile-action]");
             const trigger = event.target.closest?.("#studyHubProfileButton, .studyhub-profile-button .studyhub-profile-photo");
             if (!actionButton && !trigger) return;
@@ -12243,16 +13214,21 @@ renderStudyHubProfileControl();
                 document.getElementById("studyHubProfilePhotoInput")?.click();
             } else if (action === "remove-photo") {
                 if (!studyHubProfile) return;
-                if (saveStudyHubProfile({ ...studyHubProfile, photo: "" })) renderStudyHubProfileControl();
+                studyHubProfile = { ...studyHubProfile, photo: "" };
+                saveStudyHubProfile(studyHubProfile);
+                try { const user = studyHubFirebaseAuth?.currentUser; if (user && studyHubFirestore) await studyHubFirestore.collection("users").doc(user.uid).set({ photoData: "", updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); } catch (error) { console.error("Photo removal failed:", error); }
+                renderStudyHubProfileControl();
             } else if (action === "logout") {
-                const confirmed = window.confirm("Kya aap StudyHub se logout karna chahte hain? Aapki saved profile is browser mein rahegi.");
+                const confirmed = window.confirm("Are you sure you want to log out of StudyHub? Your saved profile will remain in this browser.");
                 if (!confirmed) {
                     studyHubProfileMenuOpen = false;
                     renderStudyHubProfileControl();
                     return;
                 }
+                try { await studyHubFirebaseAuth?.signOut(); } catch (error) { console.error("Firebase logout failed:", error); }
                 studyHubSignedIn = false;
                 try { sessionStorage.removeItem(STUDYHUB_SESSION_KEY); } catch (_) {}
+                studyHubActiveEmail = "";
                 renderStudyHubProfileControl();
             }
         }, true);
@@ -12321,259 +13297,7 @@ renderStudyHubProfileControl();
     }
 })();
 
-// ---------- WEATHER SEARCH UI (available even after weather has loaded) ----------
-let studyHubWeatherSearchMatchesStep2 = [];
-let studyHubWeatherSearchRequestStep2 = 0;
-let studyHubWeatherQueuedRequestStep2 = null;
-
-function studyHubWeatherSearchMarkupStep2() {
-    return `
-        <div class="studyhub-weather-search-shell">
-            <div class="studyhub-weather-search-heading">Search weather anywhere</div>
-            <form id="studyHubWeatherSearchForm" class="studyhub-weather-search" role="search" aria-label="Search weather by city or area">
-                <input class="task-filter-input" name="city" type="search" required maxlength="100" aria-label="City, area, district, state or country" placeholder="Search city / area / district / country">
-                <button class="action-btn" type="submit">Search Weather</button>
-            </form>
-            <div id="studyHubWeatherSearchResults" class="studyhub-weather-search-results" role="status" aria-live="polite"></div>
-        </div>
-    `;
-}
-
-const studyHubWeatherRenderBeforeSearchStep2 = renderStudyHubWeather;
-renderStudyHubWeather = function (data, locationName) {
-    studyHubWeatherRenderBeforeSearchStep2(data, locationName);
-    const panel = document.querySelector("#studyHubWeatherMount .studyhub-weather-panel");
-    if (panel && !panel.querySelector(".studyhub-weather-search-shell")) {
-        const shell = document.createElement("div");
-        shell.innerHTML = studyHubWeatherSearchMarkupStep2();
-        const currentBlock = panel.querySelector(".studyhub-weather-current");
-        panel.insertBefore(shell.firstElementChild, currentBlock || panel.firstChild);
-    }
-};
-
-const studyHubWeatherPromptBeforeSearchStep2 = renderStudyHubWeatherLocationPrompt;
-renderStudyHubWeatherLocationPrompt = function (message) {
-    studyHubWeatherPromptBeforeSearchStep2(message);
-    const mount = document.getElementById("studyHubWeatherMount");
-    if (!mount) return;
-    const form = mount.querySelector("#studyHubWeatherSearchForm");
-    if (form) {
-        form.setAttribute("aria-label", "Search weather by city or area");
-        const input = form.querySelector("input[name='city']");
-        if (input) {
-            input.setAttribute("aria-label", "City, area, district, state or country");
-            input.placeholder = "Search city / area / district / country";
-            input.type = "search";
-        }
-        if (!mount.querySelector("#studyHubWeatherSearchResults")) {
-            const results = document.createElement("div");
-            results.id = "studyHubWeatherSearchResults";
-            results.className = "studyhub-weather-search-results";
-            results.setAttribute("role", "status");
-            results.setAttribute("aria-live", "polite");
-            form.insertAdjacentElement("afterend", results);
-        }
-    }
-};
-
-function studyHubWeatherPlaceLabelStep2(place) {
-    const fields = [place?.name, place?.admin2, place?.admin1, place?.country]
-        .map(value => String(value || "").trim())
-        .filter(Boolean);
-    return [...new Set(fields)].join(", ");
-}
-
-function renderStudyHubWeatherSearchResultsStep2(places, message = "") {
-    const results = document.getElementById("studyHubWeatherSearchResults");
-    if (!results) return;
-    if (!places.length) {
-        results.innerHTML = `<span class="studyhub-weather-search-message">${escapeHTML(message || "Koi matching place nahi mila. Naam dobara check karo.")}</span>`;
-        return;
-    }
-    results.innerHTML = `
-        <span class="studyhub-weather-search-message">${places.length > 1 ? "Apni location select karo:" : "Location mil gayi:"}</span>
-        <div class="studyhub-weather-search-options">
-            ${places.map((place, index) => `
-                <button type="button" class="studyhub-weather-place-option" data-weather-place-index="${index}">
-                    <strong>${escapeHTML(place.name || "Unknown place")}</strong>
-                    <span>${escapeHTML(studyHubWeatherPlaceLabelStep2(place))}</span>
-                </button>
-            `).join("")}
-        </div>
-    `;
-}
-
-async function selectStudyHubWeatherPlaceStep2(place) {
-    if (!place || !Number.isFinite(Number(place.latitude)) || !Number.isFinite(Number(place.longitude))) return;
-    const location = {
-        latitude: Number(place.latitude),
-        longitude: Number(place.longitude),
-        name: studyHubWeatherPlaceLabelStep2(place),
-        source: "search"
-    };
-    studyHubWeatherLocation = location;
-    studyHubWeatherLoadedAt = 0;
-    studyHubWeatherData = null;
-    writeStudyHubStorage(STUDYHUB_WEATHER_LOCATION_KEY, location);
-    renderStudyHubWeatherLoading(`Loading weather for ${location.name}…`);
-    await fetchStudyHubWeather(location, true);
-}
-
-// Capture the weather form before the earlier single-result handler receives it.
-document.addEventListener("submit", async event => {
-    const form = event.target;
-    if (!form || form.id !== "studyHubWeatherSearchForm") return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-
-    const city = String(new FormData(form).get("city") || "").trim();
-    if (city.length < 2) {
-        renderStudyHubWeatherSearchResultsStep2([], "Kam se kam 2 letters type karo.");
-        return;
-    }
-
-    const requestId = ++studyHubWeatherSearchRequestStep2;
-    renderStudyHubWeatherSearchResultsStep2([], `“${city}” search ho raha hai…`);
-    try {
-        const params = new URLSearchParams({ name: city, count: "8", language: "en", format: "json" });
-        const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params.toString()}`, { cache: "no-store" });
-        if (!response.ok) throw new Error(`Location search failed (${response.status})`);
-        const data = await response.json();
-        if (requestId !== studyHubWeatherSearchRequestStep2) return;
-        const places = Array.isArray(data.results) ? data.results : [];
-        studyHubWeatherSearchMatchesStep2 = places;
-        if (!places.length) {
-            renderStudyHubWeatherSearchResultsStep2([], "Koi matching place nahi mila. City ya country ke saath dobara search karo.");
-        } else if (places.length === 1) {
-            await selectStudyHubWeatherPlaceStep2(places[0]);
-        } else {
-            renderStudyHubWeatherSearchResultsStep2(places);
-        }
-    } catch (error) {
-        console.warn("Weather search failed:", error);
-        renderStudyHubWeatherSearchResultsStep2([], "Search nahi ho paya. Internet check karke dobara try karo.");
-    }
-}, true);
-
-document.addEventListener("click", event => {
-    const option = event.target.closest?.("[data-weather-place-index]");
-    if (!option) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-    const index = Number(option.dataset.weatherPlaceIndex);
-    const place = studyHubWeatherSearchMatchesStep2[index];
-    if (place) selectStudyHubWeatherPlaceStep2(place);
-}, true);
-
-// Queue a new weather location if an older request is still finishing.
-const studyHubFetchWeatherBeforeQueueStep2 = fetchStudyHubWeather;
-fetchStudyHubWeather = async function (location, force = false) {
-    if (studyHubWeatherLoading) {
-        studyHubWeatherQueuedRequestStep2 = { location, force };
-        return;
-    }
-    await studyHubFetchWeatherBeforeQueueStep2(location, force);
-    if (studyHubWeatherQueuedRequestStep2) {
-        const next = studyHubWeatherQueuedRequestStep2;
-        studyHubWeatherQueuedRequestStep2 = null;
-        fetchStudyHubWeather(next.location, next.force);
-    }
-};
-
-// Reverse-geocode only the fresh, user-permitted browser GPS coordinates.
-async function studyHubReverseGeocodeCurrentAreaStep2(latitude, longitude) {
-    try {
-        const params = new URLSearchParams({
-            latitude: String(latitude),
-            longitude: String(longitude),
-            localityLanguage: "en"
-        });
-        const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params.toString()}`, { cache: "no-store" });
-        if (!response.ok) throw new Error(`Area lookup failed (${response.status})`);
-        const place = await response.json();
-        const names = [place.localityName, place.city, place.principalSubdivision, place.countryName]
-            .map(value => String(value || "").trim())
-            .filter(Boolean);
-        return [...new Set(names)].join(", ");
-    } catch (error) {
-        console.warn("Current area name lookup failed:", error);
-        return "";
-    }
-}
-
-const studyHubRequestLocationBeforeStep2 = requestStudyHubWeatherByLocation;
-requestStudyHubWeatherByLocation = function (force = false) {
-    const savedLocation = studyHubWeatherLocation;
-    const isManualSearch = savedLocation && savedLocation.source === "search";
-    const isLegacyCitySearch = savedLocation && !savedLocation.source && savedLocation.name && !/your current location/i.test(savedLocation.name);
-
-    // Keep a manually searched city on refresh. The My Location button clears it first.
-    if (savedLocation && Number.isFinite(Number(savedLocation.latitude)) && (isManualSearch || isLegacyCitySearch)) {
-        return fetchStudyHubWeather(savedLocation, force);
-    }
-
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-        renderStudyHubWeatherLocationPrompt("Browser location support nahi karta. Neeche search se kisi bhi jagah ka weather dekho.");
-        return;
-    }
-
-    studyHubWeatherPermissionRequested = true;
-    renderStudyHubWeatherLoading("Current GPS location aur area name detect ho raha hai…");
-    navigator.geolocation.getCurrentPosition(async position => {
-        const latitude = position.coords.latitude;
-        const longitude = position.coords.longitude;
-        const areaName = await studyHubReverseGeocodeCurrentAreaStep2(latitude, longitude);
-        const location = {
-            latitude,
-            longitude,
-            name: areaName || "Current location (area name unavailable)",
-            source: "gps"
-        };
-        studyHubWeatherLocation = location;
-        writeStudyHubStorage(STUDYHUB_WEATHER_LOCATION_KEY, location);
-        studyHubWeatherLoadedAt = 0;
-        studyHubWeatherData = null;
-        fetchStudyHubWeather(location, true);
-    }, error => {
-        const message = error.code === 1
-            ? "Location permission blocked hai. Browser address bar mein Location = Allow karo, ya neeche kisi bhi city/area ko search karo."
-            : "Current location nahi mil payi. GPS on karo ya neeche kisi bhi city/area ko search karo.";
-        renderStudyHubWeatherLocationPrompt(message);
-    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 5 * 60 * 1000 });
-};
-
-// Search box and its result list should match whichever app theme is active.
-(function addStudyHubWeatherSearchStep2Styles() {
-    if (document.getElementById("studyHubWeatherSearchStep2Styles")) return;
-    const style = document.createElement("style");
-    style.id = "studyHubWeatherSearchStep2Styles";
-    style.textContent = `
-        .studyhub-weather-search-shell { display:grid; gap:9px; margin:0 0 14px; padding:12px; border:1px solid var(--border-color, rgba(128,128,128,.22)); border-radius:12px; background:var(--card-bg, rgba(128,128,128,.04)); }
-        .studyhub-weather-search-heading { font-size:.88rem; font-weight:750; }
-        .studyhub-weather-search { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; }
-        .studyhub-weather-search input { flex:1 1 220px; min-width:150px; min-height:40px; box-sizing:border-box; }
-        .studyhub-weather-search-results { display:grid; gap:8px; }
-        .studyhub-weather-search-message { font-size:.8rem; opacity:.8; }
-        .studyhub-weather-search-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:7px; }
-        .studyhub-weather-place-option { display:grid; gap:3px; width:100%; text-align:left; padding:9px 11px; border:1px solid var(--border-color, rgba(128,128,128,.22)); border-radius:9px; background:transparent; color:inherit; cursor:pointer; font:inherit; }
-        .studyhub-weather-place-option:hover { background:rgba(128,128,128,.12); }
-        .studyhub-weather-place-option strong { font-size:.84rem; }
-        .studyhub-weather-place-option span { font-size:.74rem; opacity:.72; }
-        @media(max-width:520px) { .studyhub-weather-search input { flex-basis:100%; } .studyhub-weather-search button { width:100%; } }
-    `;
-    document.head.appendChild(style);
-})();
-
-// Refresh dashboard once so previously stored generic GPS labels can be replaced by the actual area.
-if (currentPage === "dashboard") {
-    if (studyHubWeatherLocation && /your current location/i.test(String(studyHubWeatherLocation.name || ""))) {
-        studyHubWeatherLocation = null;
-        writeStudyHubStorage(STUDYHUB_WEATHER_LOCATION_KEY, null);
-    }
-    renderPage("dashboard");
-}
+// Weather search extension removed as requested.
 
 // ============================================================
 // STUDYHUB TIMER PATCH — stable circle for long sessions + timer accuracy
@@ -12966,6 +13690,8 @@ if (currentPage === "dashboard") {
         return value;
     }
 
+    if (typeof window !== "undefined") window.getStudyHubDailyStudyGoalHours = getDailyStudyGoalHours;
+
     function saveDailyStudyGoalHours(value) {
         const hours = Number(value);
         if (!Number.isFinite(hours) || hours < 1 || hours > 24) return false;
@@ -13086,415 +13812,51 @@ if (currentPage === "dashboard") {
 
 
 
-/* =========================================================
-   STUDYHUB LIVE NEWS CENTER - RELIABLE FETCH + PAGE MOUNT
-   Replaces the older StudyHub Live News Center block.
-========================================================= */
+// Live News section removed as requested.
+
+
+// =====================================
+// SYLLABUS TOPIC LIST: HIDDEN SCROLL + LONG-NAME MARQUEE
+// =====================================
 (() => {
-  if (window.__studyHubNewsV2) return;
-  window.__studyHubNewsV2 = true;
-
-  const box = document.getElementById('pageContent');
-  if (!box) {
-    console.error('[StudyHub News] #pageContent was not found.');
-    return;
-  }
-
-  document.getElementById('studyhub-news-center')?.remove();
-  document.getElementById('studyhub-news-styles')?.remove();
-
-  const categories = [
-    { name: 'For You', icon: '✨', query: 'India latest news' },
-    { name: 'My Syllabus', icon: '📚', query: 'computer science programming education technology' },
-    { name: 'Full Stack', icon: '💻', query: 'React Node.js full stack development' },
-    { name: 'IT', icon: '🖥️', query: 'information technology news' },
-    { name: 'Development', icon: '⚙️', query: 'software development programming news' },
-    { name: 'AI', icon: '🤖', query: 'artificial intelligence news' },
-    { name: 'Cricket', icon: '🏏', query: 'India cricket news' },
-    { name: 'India', icon: '🇮🇳', query: 'India news' },
-    { name: 'World', icon: '🌍', query: 'world news' }
-  ];
-
-  let activeCategory = 'For You';
-  let currentQuery = 'India latest news';
-  let newsItems = [];
-  let requestId = 0;
-  let refreshTimer = null;
-  let scrollFrame = null;
-  let scrollPosition = 0;
-  let paused = false;
-
-  const root = document.createElement('section');
-  root.id = 'studyhub-news-center';
-  root.innerHTML = `
-    <header class="shn-header">
-      <div><div class="shn-kicker">STAY INFORMED</div><h2>Live News Center <i></i></h2><p>Latest headlines, technology and world updates</p></div>
-      <button class="shn-refresh" type="button" id="shnRefresh">↻ Refresh</button>
-    </header>
-    <div class="shn-categories" id="shnCategories"></div>
-    <form class="shn-search" id="shnSearch">
-      <span aria-hidden="true">⌕</span><input id="shnSearchInput" type="search" placeholder="Search any city, area, state, country or topic..." autocomplete="off">
-      <button type="submit">Search</button>
-    </form>
-    <div class="shn-status" id="shnStatus"><span class="shn-spinner"></span> Connecting to news sources...</div>
-    <div class="shn-carousel" id="shnCarousel">
-      <div class="shn-window" id="shnWindow"><div class="shn-track" id="shnTrack"></div></div>
-    </div>
-    <footer class="shn-footer"><span class="shn-live">● LIVE HEADLINES</span><span id="shnUpdated">Waiting for news...</span><button id="shnPause" type="button">Ⅱ Pause scrolling</button></footer>
-    <div class="shn-modal" id="shnModal" aria-hidden="true">
-      <div class="shn-backdrop" data-shn-close></div>
-      <article class="shn-dialog" role="dialog" aria-modal="true" aria-label="News details">
-        <button class="shn-close" type="button" data-shn-close aria-label="Close">×</button>
-        <div id="shnDetails"></div>
-      </article>
-    </div>`;
-
-  const css = document.createElement('style');
-  css.id = 'studyhub-news-styles';
-  css.textContent = `
-    #studyhub-news-center{width:100%;max-width:100%;box-sizing:border-box;margin:28px 0 12px;padding:24px;border-radius:20px;background:var(--news-bg,#111827);color:var(--news-text,#f8fafc);border:1px solid rgba(148,163,184,.2);overflow:hidden;font-family:inherit}
-    #studyhub-news-center *{box-sizing:border-box}
-    .shn-header{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:20px}
-    .shn-kicker{font-size:10px;letter-spacing:2px;font-weight:800;color:#38bdf8;margin-bottom:6px}
-    .shn-header h2{font-size:clamp(21px,3vw,28px);margin:0;font-weight:800;color:inherit}
-    .shn-header h2 i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 5px #22c55322;vertical-align:middle;margin-left:5px}
-    .shn-header p{font-size:13px;color:#94a3b8;margin:7px 0 0}
-    .shn-refresh{border:1px solid #64748b55;background:#64748b18;color:inherit;border-radius:10px;padding:10px 13px;cursor:pointer;font-weight:700}
-    .shn-categories{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}.shn-categories::-webkit-scrollbar{display:none}
-    .shn-cat{flex:0 0 auto;border:1px solid #64748b55;background:#64748b18;color:#cbd5e1;border-radius:30px;padding:9px 13px;font-size:12px;font-weight:700;cursor:pointer}.shn-cat.active,.shn-cat:hover{background:#0284c7;border-color:#0284c7;color:white}
-    .shn-search{display:flex;align-items:center;gap:10px;width:100%;max-width:620px;margin:8px 0 16px;padding:5px 6px 5px 13px;border:1px solid #64748b66;border-radius:12px;background:#64748b14}.shn-search>span{font-size:24px;color:#38bdf8}.shn-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:inherit;font:inherit;font-size:13px}.shn-search input::placeholder{color:#94a3b8}.shn-search button{border:0;border-radius:8px;background:#0284c7;color:#fff;padding:9px 15px;font-weight:700;cursor:pointer}
-    .shn-status{min-height:28px;display:flex;align-items:center;gap:9px;color:#94a3b8;font-size:13px}.shn-spinner{width:15px;height:15px;border:2px solid #64748b55;border-top-color:#38bdf8;border-radius:50%;animation:shnspin .7s linear infinite}@keyframes shnspin{to{transform:rotate(360deg)}}
-    .shn-carousel{position:relative;margin:8px 0}.shn-window{width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:5px 0 13px;scroll-behavior:smooth}.shn-window::-webkit-scrollbar{display:none}.shn-track{display:flex;gap:15px;width:max-content;transform:translateX(0)}
-    .shn-card{flex:0 0 285px;width:285px;min-height:282px;overflow:hidden;border:1px solid #64748b55;border-radius:15px;background:#1e293b;color:#f8fafc;cursor:pointer;transition:transform .2s,border-color .2s}.shn-card:hover{transform:translateY(-4px);border-color:#38bdf8}.shn-image{display:block;width:100%;height:145px;object-fit:cover;background:linear-gradient(135deg,#0f172a,#075985,#164e63)}.shn-placeholder{height:145px;display:grid;place-items:center;font-size:42px;background:linear-gradient(135deg,#0f172a,#075985,#164e63)}
-    .shn-card-body{padding:13px}.shn-meta{display:flex;justify-content:space-between;gap:8px;color:#7dd3fc;font-size:10px;font-weight:800;margin-bottom:9px;text-transform:uppercase}.shn-card h3{font-size:14px;line-height:1.5;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.shn-source{font-size:11px;color:#94a3b8;margin-top:10px}
-    .shn-footer{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-top:13px;border-top:1px solid #64748b33;color:#94a3b8;font-size:11px}.shn-live{color:#4ade80;font-weight:800;letter-spacing:1px}.shn-footer button{margin-left:auto;background:none;border:0;color:#7dd3fc;cursor:pointer;font-size:11px}
-    .shn-empty{padding:24px;text-align:center;border:1px dashed #64748b66;border-radius:12px;color:#94a3b8}
-    .shn-modal{display:none;position:fixed;inset:0;z-index:999999;align-items:center;justify-content:center;padding:18px}.shn-modal.open{display:flex}.shn-backdrop{position:absolute;inset:0;background:#020617d9;backdrop-filter:blur(5px)}.shn-dialog{position:relative;z-index:1;width:min(760px,100%);max-height:90vh;overflow-y:auto;padding:24px;border:1px solid #64748b66;border-radius:18px;background:#0f172a;color:#f8fafc;scrollbar-width:thin}.shn-close{position:sticky;top:0;float:right;width:35px;height:35px;border:0;border-radius:50%;background:#334155;color:#fff;font-size:24px;cursor:pointer}.shn-dialog h2{font-size:23px;line-height:1.4;margin:8px 45px 12px 0}.shn-detail-meta{font-size:12px;color:#7dd3fc;margin-bottom:16px}.shn-detail-image{width:100%;max-height:360px;object-fit:cover;border-radius:12px;margin:5px 0 16px}.shn-description{font-size:14px;line-height:1.8;color:#cbd5e1;white-space:pre-line}.shn-video{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:12px;margin:12px 0;background:#000}.shn-read{display:inline-block;margin-top:18px;padding:12px 18px;border-radius:9px;background:#0284c7;color:#fff;text-decoration:none;font-size:13px;font-weight:800}
-    @media(max-width:600px){#studyhub-news-center{padding:16px}.shn-card{flex-basis:250px;width:250px}.shn-header p{font-size:11px}.shn-dialog{padding:17px}.shn-refresh{font-size:0}.shn-refresh:first-letter{font-size:16px}}
-    @media(prefers-reduced-motion:reduce){.shn-spinner{animation:none}}
-  `;
-  document.head.appendChild(css);
-
-  function mount() {
-    const target = document.getElementById('pageContent');
-    if (!target) return;
-
-    // News Center is Dashboard-only. Remove it from every other page.
-    if (typeof currentPage !== 'undefined' && currentPage !== 'dashboard') {
-      if (root.isConnected) root.remove();
-      return;
-    }
-
-    if (root.parentElement !== target || target.lastElementChild !== root) {
-      target.appendChild(root);
-    }
-  }
-
-  function syllabusQuery() {
-    try {
-      if (typeof syllabusData === 'undefined' || !Array.isArray(syllabusData)) return categories[1].query;
-      const values = [];
-      syllabusData.forEach(subject => {
-        if (subject.name) values.push(subject.name);
-        (subject.topics || []).forEach(topic => {
-          if (topic.name) values.push(topic.name);
-          (topic.subtopics || []).forEach(sub => values.push(typeof sub === 'string' ? sub : sub?.name || ''));
+    const updateSyllabusTopicMarquees = () => {
+        document.querySelectorAll(".topic-name").forEach((container) => {
+            const text = container.querySelector(".topic-name-text");
+            if (!text) return;
+            const overflow = Math.ceil(text.scrollWidth - container.clientWidth);
+            if (overflow > 2) {
+                container.classList.add("is-overflowing");
+                text.style.setProperty("--topic-scroll-distance", `-${overflow}px`);
+                text.style.animationDuration = `${Math.max(5, overflow / 24)}s`;
+            } else {
+                container.classList.remove("is-overflowing");
+                text.style.removeProperty("--topic-scroll-distance");
+                text.style.removeProperty("animation-duration");
+            }
         });
-      });
-      return values.filter(Boolean).slice(0, 15).join(' ') || categories[1].query;
-    } catch { return categories[1].query; }
-  }
-
-  function categoryQuery(name) {
-    return name === 'My Syllabus' ? syllabusQuery() : (categories.find(c => c.name === name)?.query || 'India latest news');
-  }
-
-  function safeUrl(value) {
-    try { const u = new URL(value); return ['https:', 'http:'].includes(u.protocol) ? u.href : ''; }
-    catch { return ''; }
-  }
-
-  function htmlInfo(html) {
-    const doc = new DOMParser().parseFromString(html || '', 'text/html');
-    const img = doc.querySelector('img');
-    const video = doc.querySelector('video source, video');
-    const anchor = doc.querySelector('a[href*="youtube.com"],a[href*="youtu.be"]');
-    const image = safeUrl(img?.getAttribute('src') || img?.getAttribute('data-src') || '');
-    const videoUrl = safeUrl(video?.getAttribute('src') || '');
-    const youtube = safeUrl(anchor?.getAttribute('href') || '');
-    doc.querySelectorAll('script,style,iframe,video').forEach(el => el.remove());
-    return { text: (doc.body.textContent || '').replace(/\s+/g, ' ').trim(), image, video: videoUrl, youtube };
-  }
-
-  function normalize(item) {
-    const d = htmlInfo(item.description || '');
-    const c = htmlInfo(item.content || '');
-    const enclosure = item.enclosure || {};
-    const image = safeUrl(item.thumbnail || enclosure.link || enclosure.url || d.image || c.image || item.image || '');
-    const video = safeUrl((String(enclosure.type || '').startsWith('video/') ? (enclosure.link || enclosure.url) : '') || c.video || d.video || '');
-    return {
-      title: String(item.title || 'News update').trim(),
-      source: String(item.author || item.source?.title || item.creator || 'News source').trim(),
-      date: item.pubDate || item.isoDate || '',
-      description: c.text || d.text || 'Open the publisher website to read the full report.',
-      image,
-      video,
-      youtube: c.youtube || d.youtube || '',
-      link: safeUrl(item.link || item.guid || '')
     };
-  }
 
-  function parseXml(xmlText) {
-    const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
-    if (doc.querySelector('parsererror')) throw new Error('RSS XML could not be parsed');
-    return Array.from(doc.querySelectorAll('item')).map(item => {
-      const get = name => item.getElementsByTagName(name)[0]?.textContent || '';
-      const enclosure = item.querySelector('enclosure');
-      const media = item.getElementsByTagName('media:content')[0] || item.getElementsByTagName('content')[0];
-      const thumb = item.getElementsByTagName('media:thumbnail')[0];
-      const encoded = item.getElementsByTagName('content:encoded')[0]?.textContent || '';
-      return {
-        title: get('title'), link: get('link'), description: get('description'), content: encoded,
-        pubDate: get('pubDate'), author: get('source') || get('author'),
-        enclosure: enclosure ? { url: enclosure.getAttribute('url'), type: enclosure.getAttribute('type') } : {},
-        thumbnail: thumb?.getAttribute('url') || media?.getAttribute('url') || ''
-      };
-    });
-  }
+    let topicMeasureFrame = 0;
+    const scheduleTopicMeasure = () => {
+        if (topicMeasureFrame) cancelAnimationFrame(topicMeasureFrame);
+        topicMeasureFrame = requestAnimationFrame(() => {
+            topicMeasureFrame = 0;
+            updateSyllabusTopicMarquees();
+        });
+    };
 
-  async function fetchWithTimeout(url, ms = 12000) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ms);
-    try {
-      const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      return response;
-    } finally { clearTimeout(timer); }
-  }
-
-  async function fetchFeed(query) {
-    const rss = 'https://news.google.com/rss/search?q=' + encodeURIComponent(query + ' when:7d') + '&hl=en-IN&gl=IN&ceid=IN:en';
-    const encodedRss = encodeURIComponent(rss);
-    const errors = [];
-
-    // Provider 1: RSS2JSON (returns browser-readable JSON for the Google News RSS feed).
-    try {
-      const response = await fetchWithTimeout('https://api.rss2json.com/v1/api.json?rss_url=' + encodedRss, 15000);
-      const data = await response.json();
-      if (data.status === 'ok' && Array.isArray(data.items) && data.items.length) return data.items;
-      throw new Error(data.message || 'RSS2JSON returned no items');
-    } catch (error) { errors.push('RSS2JSON: ' + error.message); }
-
-    // Provider 2: AllOrigins JSON endpoint.
-    try {
-      const response = await fetchWithTimeout('https://api.allorigins.win/get?url=' + encodedRss, 15000);
-      const data = await response.json();
-      if (typeof data.contents !== 'string' || !data.contents.trim()) throw new Error('Empty proxy response');
-      const items = parseXml(data.contents);
-      if (items.length) return items;
-      throw new Error('Feed contained no items');
-    } catch (error) { errors.push('AllOrigins: ' + error.message); }
-
-    // Provider 3: AllOrigins raw endpoint.
-    try {
-      const response = await fetchWithTimeout('https://api.allorigins.win/raw?url=' + encodedRss, 12000);
-      const items = parseXml(await response.text());
-      if (items.length) return items;
-      throw new Error('Feed contained no items');
-    } catch (error) { errors.push('AllOrigins raw: ' + error.message); }
-
-    // Provider 4: corsproxy.io.
-    try {
-      const response = await fetchWithTimeout('https://corsproxy.io/?url=' + encodedRss, 12000);
-      const items = parseXml(await response.text());
-      if (items.length) return items;
-      throw new Error('Feed contained no items');
-    } catch (error) { errors.push('corsproxy.io: ' + error.message); }
-
-    // Provider 5: cors.dev.
-    try {
-      const response = await fetchWithTimeout('https://proxy.cors.dev/' + rss, 12000);
-      const items = parseXml(await response.text());
-      if (items.length) return items;
-      throw new Error('Feed contained no items');
-    } catch (error) { errors.push('cors.dev: ' + error.message); }
-
-    // Provider 6: CodeTabs public proxy fallback.
-    try {
-      const response = await fetchWithTimeout('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(rss), 12000);
-      const items = parseXml(await response.text());
-      if (items.length) return items;
-      throw new Error('Feed contained no items');
-    } catch (error) { errors.push('CodeTabs: ' + error.message); }
-
-    throw new Error(errors.join(' | '));
-  }
-
-  function renderCategories() {
-    root.querySelector('#shnCategories').innerHTML = categories.map(c =>
-      `<button class="shn-cat ${activeCategory === c.name ? 'active' : ''}" type="button" data-cat="${c.name}">${c.icon} ${c.name}</button>`
-    ).join('');
-  }
-
-  function cardFor(item, index) {
-    const card = document.createElement('article');
-    card.className = 'shn-card';
-    card.tabIndex = 0;
-    card.dataset.index = String(index);
-    card.setAttribute('role', 'button');
-    card.setAttribute('aria-label', 'Open news: ' + item.title);
-    if (item.image) {
-      const img = document.createElement('img');
-      img.className = 'shn-image'; img.src = item.image; img.alt = ''; img.loading = 'lazy';
-      img.onerror = () => { const p = document.createElement('div'); p.className = 'shn-placeholder'; p.textContent = '📰'; img.replaceWith(p); };
-      card.appendChild(img);
+    const syllabusObserver = new MutationObserver(scheduleTopicMeasure);
+    syllabusObserver.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", scheduleTopicMeasure, { passive: true });
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", scheduleTopicMeasure, { once: true });
     } else {
-      const p = document.createElement('div'); p.className = 'shn-placeholder'; p.textContent = '📰'; card.appendChild(p);
+        scheduleTopicMeasure();
     }
-    const body = document.createElement('div'); body.className = 'shn-card-body';
-    const meta = document.createElement('div'); meta.className = 'shn-meta';
-    const source = document.createElement('span'); source.textContent = item.source;
-    const date = document.createElement('span');
-    date.textContent = item.date && !Number.isNaN(new Date(item.date).getTime()) ? new Date(item.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'Latest';
-    meta.append(source, date);
-    const title = document.createElement('h3'); title.textContent = item.title;
-    const foot = document.createElement('div'); foot.className = 'shn-source'; foot.textContent = 'Click to read more →';
-    body.append(meta, title, foot); card.appendChild(body);
-    return card;
-  }
-
-  function renderNews(items) {
-    newsItems = items;
-    const track = root.querySelector('#shnTrack');
-    track.innerHTML = '';
-    if (!items.length) {
-      root.querySelector('#shnStatus').innerHTML = '<div class="shn-empty">Is search ke liye abhi news nahi mili. Dusra keyword try karo.</div>';
-      return;
-    }
-    const fragment = document.createDocumentFragment();
-    items.forEach((item, i) => fragment.appendChild(cardFor(item, i)));
-    track.appendChild(fragment);
-    root.querySelector('#shnStatus').textContent = items.length + ' headlines loaded';
-    root.querySelector('#shnWindow').scrollLeft = 0;
-    scrollPosition = 0;
-    startAutoScroll();
-  }
-
-  function startAutoScroll() {
-    if (scrollFrame) cancelAnimationFrame(scrollFrame);
-    const win = root.querySelector('#shnWindow');
-    const step = () => {
-      if (!paused && document.visibilityState === 'visible' && root.isConnected && win.scrollWidth > win.clientWidth) {
-        win.scrollLeft += 0.45;
-        if (win.scrollLeft + win.clientWidth >= win.scrollWidth - 2) win.scrollLeft = 0;
-      }
-      scrollFrame = requestAnimationFrame(step);
-    };
-    scrollFrame = requestAnimationFrame(step);
-  }
-
-  async function loadNews(query, force = false) {
-    const thisRequest = ++requestId;
-    currentQuery = query;
-    const status = root.querySelector('#shnStatus');
-    status.innerHTML = '<span class="shn-spinner"></span> Fetching latest headlines...';
-    if (force) root.querySelector('#shnTrack').innerHTML = '';
-    try {
-      const rawItems = await fetchFeed(query);
-      if (thisRequest !== requestId) return;
-      const normalized = rawItems.map(normalize).filter(item => item.title && item.link).slice(0, 24);
-      if (!normalized.length) throw new Error('No usable headlines returned by the news feed.');
-      renderNews(normalized);
-      root.querySelector('#shnUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN');
-    } catch (error) {
-      if (thisRequest !== requestId) return;
-      status.innerHTML = '<div class="shn-empty">News service abhi connect nahi ho paayi. Internet connection check karke Refresh dabao.<br><small>Details: ' + String(error.message).replace(/[<>]/g, '') + '</small></div>';
-      console.error('[StudyHub News] All feed sources failed:', error);
-    }
-  }
-
-  function openDetails(index) {
-    const item = newsItems[index];
-    if (!item) return;
-    const details = root.querySelector('#shnDetails');
-    details.innerHTML = '';
-    const title = document.createElement('h2'); title.textContent = item.title;
-    const meta = document.createElement('div'); meta.className = 'shn-detail-meta';
-    meta.textContent = [item.source, item.date && !Number.isNaN(new Date(item.date).getTime()) ? new Date(item.date).toLocaleString('en-IN') : ''].filter(Boolean).join(' • ');
-    details.append(title, meta);
-    if (item.image) { const img = document.createElement('img'); img.className = 'shn-detail-image'; img.src = item.image; img.alt = item.title; details.appendChild(img); }
-    const media = item.video || item.youtube;
-    if (media) {
-      const yt = media.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-      if (yt) { const frame = document.createElement('iframe'); frame.className = 'shn-video'; frame.src = 'https://www.youtube-nocookie.com/embed/' + yt[1]; frame.title = 'News video'; frame.allow = 'accelerometer; autoplay; encrypted-media; picture-in-picture'; frame.allowFullscreen = true; details.appendChild(frame); }
-      else if (/\.(mp4|webm|ogg)(\?|$)/i.test(media)) { const video = document.createElement('video'); video.className = 'shn-video'; video.src = media; video.controls = true; details.appendChild(video); }
-    }
-    const description = document.createElement('p'); description.className = 'shn-description'; description.textContent = item.description; details.appendChild(description);
-    if (item.link) { const a = document.createElement('a'); a.className = 'shn-read'; a.href = item.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Read Full Article ↗'; details.appendChild(a); }
-    const modal = root.querySelector('#shnModal'); modal.classList.add('open'); modal.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
-  }
-
-  function closeDetails() {
-    const modal = root.querySelector('#shnModal'); modal.classList.remove('open'); modal.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
-  }
-
-  root.addEventListener('click', event => {
-    const cat = event.target.closest('[data-cat]');
-    if (cat) {
-      activeCategory = cat.dataset.cat;
-      root.querySelector('#shnSearchInput').value = '';
-      renderCategories(); loadNews(categoryQuery(activeCategory), true); return;
-    }
-    const card = event.target.closest('[data-index]');
-    if (card) { openDetails(Number(card.dataset.index)); return; }
-    if (event.target.closest('[data-shn-close]')) { closeDetails(); return; }
-    if (event.target.closest('#shnRefresh')) { loadNews(currentQuery, true); return; }
-    if (event.target.closest('#shnPause')) {
-      paused = !paused;
-      root.querySelector('#shnPause').textContent = paused ? '▶ Resume scrolling' : 'Ⅱ Pause scrolling';
-    }
-  });
-
-  root.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeDetails();
-    const card = event.target.closest('[data-index]');
-    if (card && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openDetails(Number(card.dataset.index)); }
-  });
-
-  root.querySelector('#shnSearch').addEventListener('submit', event => {
-    event.preventDefault();
-    const query = root.querySelector('#shnSearchInput').value.trim();
-    if (!query) return;
-    activeCategory = '';
-    renderCategories();
-    loadNews(query, true);
-  });
-
-  root.querySelector('#shnWindow').addEventListener('mouseenter', () => { paused = true; });
-  root.querySelector('#shnWindow').addEventListener('mouseleave', () => { paused = false; });
-
-  renderCategories();
-  mount();
-
-  // Wrap page rendering so the news center is restored after every page change.
-  if (typeof renderPage === 'function' && !renderPage.__newsWrapped) {
-    const originalRenderPage = renderPage;
-    const wrappedRenderPage = function (...args) {
-      const result = originalRenderPage.apply(this, args);
-      mount();
-      return result;
-    };
-    wrappedRenderPage.__newsWrapped = true;
-    renderPage = wrappedRenderPage;
-  }
-
-  loadNews(currentQuery);
-  refreshTimer = setInterval(() => {
-    if (root.isConnected && currentPage === 'dashboard') loadNews(currentQuery);
-  }, 10 * 60 * 1000);
-
-  window.addEventListener('beforeunload', () => {
-    if (refreshTimer) clearInterval(refreshTimer);
-    if (scrollFrame) cancelAnimationFrame(scrollFrame);
-  }, { once: true });
 })();
+
+
+// FINAL AUTH SAFETY: Firebase is the only source of signed-in state.
+// Old browser-local profile/session values are intentionally not treated as login.
+try { sessionStorage.removeItem(STUDYHUB_SESSION_KEY); } catch (_) {}
+studyHubSignedIn = Boolean(studyHubFirebaseAuth && studyHubFirebaseAuth.currentUser);
