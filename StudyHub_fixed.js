@@ -258,152 +258,29 @@ const pages = {
                 <div class="stat-card" data-searchable>
                     <div class="stat-icon">◷</div>
                     <p>Total Study Hours</p>
-                    <h2>42.5 Hrs</h2>
-                    <small>↑ 12% this week</small>
+                    <h2>0m</h2>
+                    <small>No sessions yet</small>
                 </div>
 
                 <div class="stat-card" data-searchable>
                     <div class="stat-icon">☑</div>
                     <p>Completed Tasks</p>
-                    <h2>18 / 25</h2>
-                    <small>7 tasks remaining</small>
+                    <h2>0 / 0</h2>
+                    <small>0 tasks remaining</small>
                 </div>
 
                 <div class="stat-card" data-searchable>
                     <div class="stat-icon">▤</div>
                     <p>Syllabus Progress</p>
-                    <h2>68%</h2>
-                    <small>Keep learning!</small>
+                    <h2>0%</h2>
+                    <small>Add subjects to begin</small>
                 </div>
 
                 <div class="stat-card" data-searchable>
                     <div class="stat-icon">🔥</div>
                     <p>Study Streak</p>
-                    <h2>7 Days</h2>
-                    <small>Best streak: 15 days</small>
-                </div>
-
-            </div>
-
-
-            <div class="content-grid">
-
-                <div class="panel" data-searchable>
-
-                    <h3 class="panel-title">Weekly Study Activity</h3>
-
-                    <p class="panel-description">
-                        Your study hours this week
-                    </p>
-
-                    <div class="chart">
-
-                        <div class="chart-column">
-                            <div class="chart-bar" style="height:40%"></div>
-                            <small>Mon</small>
-                        </div>
-
-                        <div class="chart-column">
-                            <div class="chart-bar" style="height:65%"></div>
-                            <small>Tue</small>
-                        </div>
-
-                        <div class="chart-column">
-                            <div class="chart-bar" style="height:50%"></div>
-                            <small>Wed</small>
-                        </div>
-
-                        <div class="chart-column">
-                            <div class="chart-bar" style="height:85%"></div>
-                            <small>Thu</small>
-                        </div>
-
-                        <div class="chart-column">
-                            <div class="chart-bar" style="height:60%"></div>
-                            <small>Fri</small>
-                        </div>
-
-                        <div class="chart-column">
-                            <div class="chart-bar" style="height:95%"></div>
-                            <small>Sat</small>
-                        </div>
-
-                        <div class="chart-column">
-                            <div class="chart-bar" style="height:30%"></div>
-                            <small>Sun</small>
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <div class="panel" data-searchable>
-
-                    <h3 class="panel-title">Today's Study Plan</h3>
-
-                    <div class="item-list">
-
-                        <div class="list-item">
-                            <div class="item-info">
-                                <strong>JavaScript DOM</strong>
-                                <small>8:00 AM - 10:00 AM</small>
-                            </div>
-                            <span class="badge">Completed</span>
-                        </div>
-
-                        <div class="list-item">
-                            <div class="item-info">
-                                <strong>React JS</strong>
-                                <small>11:00 AM - 12:00 PM</small>
-                            </div>
-                            <span class="badge">Pending</span>
-                        </div>
-
-                        <div class="list-item">
-                            <div class="item-info">
-                                <strong>English Practice</strong>
-                                <small>4:00 PM - 5:00 PM</small>
-                            </div>
-                            <span class="badge">Upcoming</span>
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-
-            <div class="panel" data-searchable>
-
-                <h3 class="panel-title">Overall Learning Progress</h3>
-
-                <div class="progress-info">
-                    <span>JavaScript</span>
-                    <span>75%</span>
-                </div>
-
-                <div class="progress-track">
-                    <div class="progress-fill" style="width:75%"></div>
-                </div>
-
-                <div class="progress-info">
-                    <span>React JS</span>
-                    <span>45%</span>
-                </div>
-
-                <div class="progress-track">
-                    <div class="progress-fill" style="width:45%"></div>
-                </div>
-
-                <div class="progress-info">
-                    <span>English</span>
-                    <span>60%</span>
-                </div>
-
-                <div class="progress-track">
-                    <div class="progress-fill" style="width:60%"></div>
+                    <h2>0 Days</h2>
+                    <small>Start studying today</small>
                 </div>
 
             </div>
@@ -418,97 +295,9 @@ const pages = {
 
     html: `
 
-            <div class="stats-grid">
-
-                <div class="stat-card" data-searchable>
-                    <p>Total Subjects</p>
-                    <h2>5</h2>
-                </div>
-
-                <div class="stat-card" data-searchable>
-                    <p>Total Topics</p>
-                    <h2>120</h2>
-                </div>
-
-                <div class="stat-card" data-searchable>
-                    <p>Completed</p>
-                    <h2>82</h2>
-                </div>
-
-                <div class="stat-card" data-searchable>
-                    <p>Remaining</p>
-                    <h2>38</h2>
-                </div>
-
-            </div>
-
-
-            <div class="panel">
-
-                <h3 class="panel-title">Subject List</h3>
-
-                <div class="table-wrap">
-
-                    <table>
-
-                        <thead>
-                            <tr>
-                                <th>Subject</th>
-                                <th>Total Topics</th>
-                                <th>Completed</th>
-                                <th>Progress</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-
-                            <tr data-searchable>
-                                <td>HTML</td>
-                                <td>20</td>
-                                <td>20</td>
-                                <td>100%</td>
-                                <td><span class="badge">Done</span></td>
-                            </tr>
-
-                            <tr data-searchable>
-                                <td>CSS</td>
-                                <td>25</td>
-                                <td>25</td>
-                                <td>100%</td>
-                                <td><span class="badge">Done</span></td>
-                            </tr>
-
-                            <tr data-searchable>
-                                <td>JavaScript</td>
-                                <td>35</td>
-                                <td>25</td>
-                                <td>71%</td>
-                                <td><span class="badge">Running</span></td>
-                            </tr>
-
-                            <tr data-searchable>
-                                <td>React JS</td>
-                                <td>20</td>
-                                <td>8</td>
-                                <td>40%</td>
-                                <td><span class="badge">Running</span></td>
-                            </tr>
-
-                            <tr data-searchable>
-                                <td>Node JS</td>
-                                <td>20</td>
-                                <td>4</td>
-                                <td>20%</td>
-                                <td><span class="badge">Pending</span></td>
-                            </tr>
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
+            <div class="empty-syllabus">
+                <h3>No Syllabus Added Yet</h3>
+                <p>Click Add Syllabus to add your first subject.</p>
             </div>
 
         `,
@@ -521,43 +310,9 @@ const pages = {
 
     html: `
 
-            <div class="notes-grid">
-
-                <div class="note-card" data-searchable>
-                    <div class="card-symbol">📘</div>
-                    <h3>HTML Notes</h3>
-                    <p>HTML tags, elements, forms and semantic HTML.</p>
-                    <span class="badge">12 Topics</span>
-                </div>
-
-                <div class="note-card" data-searchable>
-                    <div class="card-symbol">🎨</div>
-                    <h3>CSS Notes</h3>
-                    <p>Flexbox, Grid, responsive design and animations.</p>
-                    <span class="badge">18 Topics</span>
-                </div>
-
-                <div class="note-card" data-searchable>
-                    <div class="card-symbol">⚡</div>
-                    <h3>JavaScript Notes</h3>
-                    <p>Variables, loops, arrays, objects and DOM.</p>
-                    <span class="badge">25 Topics</span>
-                </div>
-
-                <div class="note-card" data-searchable>
-                    <div class="card-symbol">⚛️</div>
-                    <h3>React Notes</h3>
-                    <p>Components, props, state and hooks.</p>
-                    <span class="badge">10 Topics</span>
-                </div>
-
-                <div class="note-card" data-searchable>
-                    <div class="card-symbol">🗄️</div>
-                    <h3>Backend Notes</h3>
-                    <p>Node JS, Express and MongoDB.</p>
-                    <span class="badge">8 Topics</span>
-                </div>
-
+            <div class="empty-syllabus">
+                <h3>No Notes Added Yet</h3>
+                <p>Create your first note to get started.</p>
             </div>
 
         `,
@@ -649,83 +404,9 @@ const pages = {
 
     html: `
 
-            <div class="panel">
-
-                <h3 class="panel-title">Study Week</h3>
-
-                <p class="panel-description">
-                    Your weekly study schedule
-                </p>
-
-                <div class="calendar-grid">
-
-                    <div class="calendar-day" data-searchable>
-                        <small>MON</small>
-                        <strong>01</strong>
-                        <span>Study</span>
-                    </div>
-
-                    <div class="calendar-day" data-searchable>
-                        <small>TUE</small>
-                        <strong>02</strong>
-                        <span>Revision</span>
-                    </div>
-
-                    <div class="calendar-day" data-searchable>
-                        <small>WED</small>
-                        <strong>03</strong>
-                        <span>Practice</span>
-                    </div>
-
-                    <div class="calendar-day" data-searchable>
-                        <small>THU</small>
-                        <strong>04</strong>
-                        <span>Study</span>
-                    </div>
-
-                    <div class="calendar-day today" data-searchable>
-                        <small>FRI</small>
-                        <strong>05</strong>
-                        <span>Today</span>
-                    </div>
-
-                    <div class="calendar-day" data-searchable>
-                        <small>SAT</small>
-                        <strong>06</strong>
-                        <span>Quiz</span>
-                    </div>
-
-                    <div class="calendar-day" data-searchable>
-                        <small>SUN</small>
-                        <strong>07</strong>
-                        <span>Revision</span>
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div class="panel" style="margin-top:15px">
-                <h3 class="panel-title">Upcoming Activities</h3>
-
-                <div class="item-list">
-
-                    <div class="list-item">
-                        <strong>JavaScript Revision</strong>
-                        <span class="badge">Study</span>
-                    </div>
-
-                    <div class="list-item">
-                        <strong>Weekly Quiz</strong>
-                        <span class="badge">Quiz</span>
-                    </div>
-
-                    <div class="list-item">
-                        <strong>Project Practice</strong>
-                        <span class="badge">Practice</span>
-                    </div>
-
-                </div>
+            <div class="empty-syllabus">
+                <h3>No Calendar Events Yet</h3>
+                <p>Add your first event or schedule.</p>
             </div>
 
         `,
@@ -738,48 +419,9 @@ const pages = {
 
     html: `
 
-            <div class="revision-list">
-
-                <div class="revision-card" data-searchable>
-                    <div>
-                        <h3>JavaScript Arrays</h3>
-                        <p>Last revised: 2 days ago</p>
-                    </div>
-                    <button class="small-button" data-revision-toggle>
-                        Mark Revised
-                    </button>
-                </div>
-
-                <div class="revision-card" data-searchable>
-                    <div>
-                        <h3>JavaScript Functions</h3>
-                        <p>Last revised: 4 days ago</p>
-                    </div>
-                    <button class="small-button" data-revision-toggle>
-                        Mark Revised
-                    </button>
-                </div>
-
-                <div class="revision-card" data-searchable>
-                    <div>
-                        <h3>CSS Flexbox</h3>
-                        <p>Last revised: 1 day ago</p>
-                    </div>
-                    <button class="small-button" data-revision-toggle>
-                        Mark Revised
-                    </button>
-                </div>
-
-                <div class="revision-card" data-searchable>
-                    <div>
-                        <h3>HTML Forms</h3>
-                        <p>Last revised: 5 days ago</p>
-                    </div>
-                    <button class="small-button" data-revision-toggle>
-                        Mark Revised
-                    </button>
-                </div>
-
+            <div class="empty-syllabus">
+                <h3>No Completed Topics Yet</h3>
+                <p>Complete topics in Syllabus to review them here.</p>
             </div>
 
         `,
@@ -792,41 +434,9 @@ const pages = {
 
     html: `
 
-            <div class="panel" data-searchable>
-
-                <span class="badge">JAVASCRIPT QUIZ</span>
-
-                <h3 class="panel-title" style="margin-top:18px">
-                    Question 1
-                </h3>
-
-                <p class="page-subtitle">
-                    Which keyword declares a block-scoped variable
-                    that can be reassigned?
-                </p>
-
-                <div id="quizOptions">
-
-                    <button class="quiz-option" data-answer="wrong">
-                        A. var
-                    </button>
-
-                    <button class="quiz-option" data-answer="correct">
-                        B. let
-                    </button>
-
-                    <button class="quiz-option" data-answer="wrong">
-                        C. function
-                    </button>
-
-                    <button class="quiz-option" data-answer="wrong">
-                        D. return
-                    </button>
-
-                </div>
-
-                <p class="quiz-feedback" id="quizFeedback"></p>
-
+            <div class="empty-syllabus">
+                <h3>No Quiz Loaded</h3>
+                <p>Select options above to start a quiz.</p>
             </div>
 
         `,
@@ -839,44 +449,9 @@ const pages = {
 
     html: `
 
-            <div class="resource-grid">
-
-                <div class="resource-card" data-searchable>
-                    <div class="card-symbol">🌐</div>
-                    <h3>HTML Resources</h3>
-                    <p>HTML tutorials, documentation and practice material.</p>
-                </div>
-
-                <div class="resource-card" data-searchable>
-                    <div class="card-symbol">🎨</div>
-                    <h3>CSS Resources</h3>
-                    <p>CSS properties, layouts, animations and examples.</p>
-                </div>
-
-                <div class="resource-card" data-searchable>
-                    <div class="card-symbol">⚡</div>
-                    <h3>JavaScript Resources</h3>
-                    <p>JavaScript documentation and coding practice.</p>
-                </div>
-
-                <div class="resource-card" data-searchable>
-                    <div class="card-symbol">⚛️</div>
-                    <h3>React Resources</h3>
-                    <p>React documentation, hooks and components.</p>
-                </div>
-
-                <div class="resource-card" data-searchable>
-                    <div class="card-symbol">🗄️</div>
-                    <h3>Backend Resources</h3>
-                    <p>Node.js, Express.js and MongoDB learning.</p>
-                </div>
-
-                <div class="resource-card" data-searchable>
-                    <div class="card-symbol">🤖</div>
-                    <h3>AI Resources</h3>
-                    <p>AI tools, APIs and prompt engineering materials.</p>
-                </div>
-
+            <div class="empty-syllabus">
+                <h3>No Resources Added Yet</h3>
+                <p>Add your own learning links or videos.</p>
             </div>
 
         `,
@@ -889,90 +464,9 @@ const pages = {
 
     html: `
 
-            <div class="stats-grid">
-
-                <div class="stat-card" data-searchable>
-                    <p>Overall Progress</p>
-                    <h2>68%</h2>
-                </div>
-
-                <div class="stat-card" data-searchable>
-                    <p>Study Hours</p>
-                    <h2>42.5</h2>
-                </div>
-
-                <div class="stat-card" data-searchable>
-                    <p>Topics Completed</p>
-                    <h2>82</h2>
-                </div>
-
-                <div class="stat-card" data-searchable>
-                    <p>Achievements</p>
-                    <h2>12</h2>
-                </div>
-
-            </div>
-
-
-            <div class="panel">
-
-                <h3 class="panel-title">Subject Performance</h3>
-
-                <div class="progress-item" data-searchable>
-                    <div class="progress-info">
-                        <span>HTML</span>
-                        <span>100%</span>
-                    </div>
-
-                    <div class="progress-track">
-                        <div class="progress-fill" style="width:100%"></div>
-                    </div>
-                </div>
-
-                <div class="progress-item" data-searchable>
-                    <div class="progress-info">
-                        <span>CSS</span>
-                        <span>90%</span>
-                    </div>
-
-                    <div class="progress-track">
-                        <div class="progress-fill" style="width:90%"></div>
-                    </div>
-                </div>
-
-                <div class="progress-item" data-searchable>
-                    <div class="progress-info">
-                        <span>JavaScript</span>
-                        <span>75%</span>
-                    </div>
-
-                    <div class="progress-track">
-                        <div class="progress-fill" style="width:75%"></div>
-                    </div>
-                </div>
-
-                <div class="progress-item" data-searchable>
-                    <div class="progress-info">
-                        <span>React JS</span>
-                        <span>45%</span>
-                    </div>
-
-                    <div class="progress-track">
-                        <div class="progress-fill" style="width:45%"></div>
-                    </div>
-                </div>
-
-                <div class="progress-item" data-searchable>
-                    <div class="progress-info">
-                        <span>Node JS</span>
-                        <span>20%</span>
-                    </div>
-
-                    <div class="progress-track">
-                        <div class="progress-fill" style="width:20%"></div>
-                    </div>
-                </div>
-
+            <div class="empty-syllabus">
+                <h3>No Progress Data Yet</h3>
+                <p>Start adding subjects, tasks, or study sessions.</p>
             </div>
 
         `,
@@ -985,40 +479,9 @@ const pages = {
 
     html: `
 
-            <div class="bookmark-list">
-
-                <div class="bookmark-card" data-searchable>
-                    <div>
-                        <h3>JavaScript Event Delegation</h3>
-                        <p>JavaScript • DOM</p>
-                    </div>
-                    <span class="badge">Saved</span>
-                </div>
-
-                <div class="bookmark-card" data-searchable>
-                    <div>
-                        <h3>CSS Grid Layout</h3>
-                        <p>CSS • Layout</p>
-                    </div>
-                    <span class="badge">Saved</span>
-                </div>
-
-                <div class="bookmark-card" data-searchable>
-                    <div>
-                        <h3>React useState Hook</h3>
-                        <p>React • Hooks</p>
-                    </div>
-                    <span class="badge">Saved</span>
-                </div>
-
-                <div class="bookmark-card" data-searchable>
-                    <div>
-                        <h3>Async JavaScript</h3>
-                        <p>JavaScript • Advanced</p>
-                    </div>
-                    <span class="badge">Saved</span>
-                </div>
-
+            <div class="empty-syllabus">
+                <h3>No Bookmarks Yet</h3>
+                <p>Save useful learning resources to view them here.</p>
             </div>
 
         `,
@@ -4986,33 +4449,7 @@ function markRevisionComplete(unitId) {
     }
 }
 
-const STUDYHUB_DEFAULT_QUIZ_QUESTIONS = [
-    { category: "HTML", q: "Which element is used for the main page heading?", options: ["<h1>", "<head>", "<title>", "<header>"], answer: 0, explain: "h1 represents the primary heading in the document content." },
-    { category: "HTML", q: "Which attribute provides alternative text for an image?", options: ["title", "alt", "src", "href"], answer: 1, explain: "The alt attribute provides text alternatives for images." },
-    { category: "HTML", q: "Which element is used to create a hyperlink?", options: ["<link>", "<a>", "<url>", "<navlink>"], answer: 1, explain: "The anchor element creates a hyperlink using href." },
-    { category: "HTML", q: "Which input type is used for an email address?", options: ["text", "mail", "email", "address"], answer: 2, explain: "input type=email provides built-in email input semantics and validation." },
-    { category: "HTML", q: "Which semantic element represents navigation links?", options: ["<aside>", "<nav>", "<section>", "<main>"] , answer: 1, explain: "The nav element identifies a section containing navigation links." },
-    { category: "CSS", q: "Which property changes text color?", options: ["font-color", "text-color", "color", "foreground"], answer: 2, explain: "The CSS color property sets the foreground color of text." },
-    { category: "CSS", q: "Which layout system is one-dimensional?", options: ["Grid", "Flexbox", "Table", "Position"], answer: 1, explain: "Flexbox is designed primarily for one-dimensional row or column layouts." },
-    { category: "CSS", q: "What does box-sizing: border-box do?", options: ["Removes padding", "Includes padding and border in declared size", "Adds a shadow", "Changes display"], answer: 1, explain: "With border-box, the declared width and height include content, padding and border." },
-    { category: "CSS", q: "Which unit is relative to the root element font size?", options: ["em", "rem", "px", "%"], answer: 1, explain: "rem is relative to the root element's font size." },
-    { category: "CSS", q: "Which property controls space inside an element's border?", options: ["margin", "gap", "padding", "outline"], answer: 2, explain: "Padding is the inner spacing between content and border." },
-    { category: "JavaScript", q: "Which keyword declares a block-scoped variable that can be reassigned?", options: ["var", "let", "const", "static"], answer: 1, explain: "let declares a block-scoped variable that can be reassigned." },
-    { category: "JavaScript", q: "Which method selects the first matching CSS selector?", options: ["getElementById", "querySelector", "querySelectorAll", "getElementsByClassName"], answer: 1, explain: "querySelector returns the first matching element or null." },
-    { category: "JavaScript", q: "Which array method creates a new array by transforming each item?", options: ["forEach", "map", "find", "some"], answer: 1, explain: "map returns a new array containing each callback result." },
-    { category: "JavaScript", q: "What does addEventListener do?", options: ["Adds an event handler", "Creates an HTML element", "Saves local storage", "Stops propagation automatically"], answer: 0, explain: "addEventListener registers a handler for a specific event." },
-    { category: "JavaScript", q: "Which storage API persists data across browser sessions?", options: ["sessionStorage", "localStorage", "history", "location"], answer: 1, explain: "localStorage stores key-value data until it is explicitly cleared." },
-    { category: "JavaScript", q: "What does JSON.parse() do?", options: ["Converts an object to JSON text", "Converts JSON text to a JavaScript value", "Sends an API request", "Clones the DOM"], answer: 1, explain: "JSON.parse converts a JSON string into a JavaScript value." },
-    { category: "React", q: "What is a React component?", options: ["A reusable UI building block", "A CSS selector", "A database table", "A browser event"], answer: 0, explain: "Components let you split the interface into reusable pieces." },
-    { category: "React", q: "Which hook is commonly used for local component state?", options: ["useFetch", "useState", "useRoute", "useClass"], answer: 1, explain: "useState adds state to a function component." },
-    { category: "React", q: "Why are keys used when rendering lists?", options: ["To style buttons", "To help React identify list items", "To encrypt values", "To create routes"], answer: 1, explain: "Keys help React track items between renders." },
-    { category: "React", q: "Props are generally used to…", options: ["Pass data to components", "Change browser settings", "Create CSS files", "Store passwords"], answer: 0, explain: "Props pass data from a parent component to a child component." },
-    { category: "Backend", q: "Node.js runs JavaScript primarily outside the…", options: ["Browser", "Operating system", "Server", "Terminal"], answer: 0, explain: "Node.js is a JavaScript runtime that can run outside the browser." },
-    { category: "Backend", q: "Which HTTP method is commonly used to retrieve data?", options: ["POST", "GET", "DELETE", "PATCH"], answer: 1, explain: "GET requests retrieve a representation of a resource." },
-    { category: "Backend", q: "What is Express.js?", options: ["A CSS framework", "A Node.js web framework", "A database", "A browser"], answer: 1, explain: "Express is a web framework for Node.js." },
-    { category: "Backend", q: "MongoDB stores records primarily as…", options: ["Rows only", "Documents", "CSS rules", "HTML pages"], answer: 1, explain: "MongoDB is a document database and stores BSON documents." },
-    { category: "Backend", q: "What does REST commonly describe?", options: ["An API architectural style", "A JavaScript loop", "A CSS property", "A database language"], answer: 0, explain: "REST is an architectural style for networked applications." }
- ];
+const STUDYHUB_DEFAULT_QUIZ_QUESTIONS = [];
 
 const STUDYHUB_CUSTOM_QUIZ_KEY = "studyhub_custom_quiz_questions_v1";
 let customQuizQuestions = readStudyHubStorage(STUDYHUB_CUSTOM_QUIZ_KEY, []);
@@ -5164,25 +4601,7 @@ function finishStudyHubQuiz() {
     if (root) root.innerHTML = renderQuizSession();
 }
 
-const STUDYHUB_DEFAULT_RESOURCES = [
-    { id: "mdn-html", title: "MDN HTML Guide", category: "HTML", type: "Documentation", description: "HTML elements, forms, semantics and accessibility.", url: "https://developer.mozilla.org/en-US/docs/Web/HTML" },
-    { id: "html-living", title: "HTML Living Standard", category: "HTML", type: "Reference", description: "The detailed HTML standard and browser behaviour.", url: "https://html.spec.whatwg.org/" },
-    { id: "mdn-css", title: "MDN CSS Guide", category: "CSS", type: "Documentation", description: "CSS selectors, layout, typography and responsive design.", url: "https://developer.mozilla.org/en-US/docs/Web/CSS" },
-    { id: "web-css", title: "web.dev Learn CSS", category: "CSS", type: "Course", description: "Structured lessons for modern CSS fundamentals.", url: "https://web.dev/learn/css/" },
-    { id: "mdn-js", title: "MDN JavaScript Guide", category: "JavaScript", type: "Documentation", description: "JavaScript language fundamentals and deeper concepts.", url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide" },
-    { id: "javascript-info", title: "JavaScript.info", category: "JavaScript", type: "Tutorial", description: "Detailed modern JavaScript lessons and examples.", url: "https://javascript.info/" },
-    { id: "javascript30", title: "JavaScript30", category: "JavaScript", type: "Practice", description: "Build practical projects using vanilla JavaScript.", url: "https://javascript30.com/" },
-    { id: "react-docs", title: "React Official Learn", category: "React", type: "Documentation", description: "Components, props, state, events and hooks.", url: "https://react.dev/learn" },
-    { id: "react-playground", title: "React CodeSandbox Examples", category: "React", type: "Practice", description: "Experiment with React examples in the browser.", url: "https://codesandbox.io/s/react-new" },
-    { id: "node-docs", title: "Node.js Documentation", category: "Backend", type: "Documentation", description: "Node runtime APIs, modules and server-side JavaScript.", url: "https://nodejs.org/docs/latest/api/" },
-    { id: "express-docs", title: "Express.js Guide", category: "Backend", type: "Documentation", description: "Routing, middleware, request and response handling.", url: "https://expressjs.com/en/guide/routing.html" },
-    { id: "mongodb-docs", title: "MongoDB University & Docs", category: "Backend", type: "Course", description: "Database concepts, CRUD and MongoDB learning material.", url: "https://learn.mongodb.com/" },
-    { id: "git-book", title: "Pro Git Book", category: "Tools", type: "Book", description: "Git basics, branching, remotes and collaboration.", url: "https://git-scm.com/book/en/v2" },
-    { id: "github-skills", title: "GitHub Skills", category: "Tools", type: "Practice", description: "Hands-on GitHub workflows and repository skills.", url: "https://skills.github.com/" },
-    { id: "freecodecamp", title: "freeCodeCamp", category: "Practice", type: "Practice", description: "Free coding lessons and project-based practice.", url: "https://www.freecodecamp.org/learn/" },
-    { id: "leetcode", title: "LeetCode", category: "Practice", type: "Practice", description: "Problem solving and coding interview practice.", url: "https://leetcode.com/problemset/" },
-    { id: "roadmap", title: "roadmap.sh", category: "Planning", type: "Roadmap", description: "Developer roadmaps for frontend, backend and full stack.", url: "https://roadmap.sh/" }
- ];
+const STUDYHUB_DEFAULT_RESOURCES = [];
 
 const STUDYHUB_CUSTOM_RESOURCES_KEY = "studyhub_custom_video_resources_v1";
 let customVideoResources = readStudyHubStorage(STUDYHUB_CUSTOM_RESOURCES_KEY, []);
@@ -12313,7 +11732,10 @@ function openStudyHubProfileModal() {
           <div class="studyhub-modal-heading"><span class="studyhub-form-eyebrow">FIREBASE ACCOUNT</span><h2 id="studyHubFirebaseAuthTitle">Sign in to StudyHub</h2><p id="studyHubFirebaseAuthDescription">Welcome back! Sign in to continue your learning journey.</p></div>
           <label class="studyhub-form-label" id="studyHubNameField"><span>Full Name</span><div class="studyhub-input-wrap"><span class="studyhub-input-icon">♙</span><input name="name" type="text" maxlength="15" minlength="2" placeholder="Your name (max 15 characters)" autocomplete="name"></div></label>
           <label class="studyhub-form-label"><span>Email Address</span><div class="studyhub-input-wrap"><span class="studyhub-input-icon">✉</span><input name="email" type="email" required maxlength="120" placeholder="you@example.com" autocomplete="email"></div></label>
-          <label class="studyhub-form-label"><span>Password</span><div class="studyhub-input-wrap"><span class="studyhub-input-icon">●</span><input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Enter your password"><button type="button" class="studyhub-password-toggle" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+          <label class="studyhub-form-label" style="margin-bottom:6px"><span>Password</span><div class="studyhub-input-wrap"><span class="studyhub-input-icon">●</span><input name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="Enter your password"><button type="button" class="studyhub-password-toggle" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+          <div class="studyhub-forgot-row" id="studyHubForgotRow">
+            <button type="button" id="studyHubForgotPasswordBtn" class="studyhub-forgot-link">Forgot password?</button>
+          </div>
           <p id="studyHubAuthError" role="alert" style="color:#dc2626;font-size:13px;min-height:18px"></p>
           <button class="studyhub-submit-btn" type="submit"><span id="studyHubAuthSubmitText">Sign In</span><span>→</span></button>
           <button type="button" id="studyHubAuthSwitch" class="studyhub-cancel-btn">New here? Create account</button>
@@ -12342,17 +11764,66 @@ function openStudyHubProfileModal() {
     });
   }
 
+  const forgotRow = root.querySelector("#studyHubForgotRow");
+  const forgotBtn = root.querySelector("#studyHubForgotPasswordBtn");
+
   const switchMode = () => {
     studyHubAuthMode = studyHubAuthMode === "login" ? "register" : "login";
     root.querySelector("#studyHubFirebaseAuthTitle").textContent = studyHubAuthMode === "login" ? "Sign in to StudyHub" : "Create your account";
     root.querySelector("#studyHubFirebaseAuthDescription").textContent = studyHubAuthMode === "login" ? "Use the same email and password on every device." : "Join StudyHub and keep your learning progress synced across devices.";
     root.querySelector("#studyHubNameField").hidden = studyHubAuthMode !== "register";
     root.querySelector("#studyHubNameField input").required = studyHubAuthMode === "register";
+    if (forgotRow) forgotRow.hidden = studyHubAuthMode !== "login";
     root.querySelector("#studyHubAuthSubmitText").textContent = studyHubAuthMode === "login" ? "Sign In" : "Create Account";
     root.querySelector("#studyHubAuthSwitch").textContent = studyHubAuthMode === "login" ? "New here? Create account" : "Already have an account? Sign in";
-    root.querySelector("#studyHubAuthError").textContent = "";
+    const errEl = root.querySelector("#studyHubAuthError");
+    errEl.style.color = "#dc2626";
+    errEl.textContent = "";
   };
   root.querySelector("#studyHubAuthSwitch").addEventListener("click", switchMode);
+
+  if (forgotBtn) {
+    forgotBtn.addEventListener("click", async event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const errorBox = root.querySelector("#studyHubAuthError");
+    errorBox.style.color = "#dc2626";
+      const emailInput = form.querySelector("input[name='email']");
+      const email = String(emailInput?.value || "").trim().toLowerCase();
+      errorBox.style.color = "#dc2626";
+
+      if (!studyHubFirebaseAuth) {
+        errorBox.textContent = "Firebase Authentication connect nahi ho paya. Internet connection check karo.";
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errorBox.textContent = "Password reset ke liye pehle apna registered email address enter karo.";
+        emailInput?.focus();
+        return;
+      }
+
+      forgotBtn.disabled = true;
+      errorBox.style.color = "var(--muted, #64748b)";
+      errorBox.textContent = "Password reset link bheja ja raha hai…";
+      try {
+        await studyHubFirebaseAuth.sendPasswordResetEmail(email);
+        errorBox.style.color = "#16a34a";
+        errorBox.textContent = `Password reset link ${email} par bhej diya gaya hai! Apna inbox (ya Spam folder) check karo.`;
+      } catch (error) {
+        console.error("StudyHub password reset error:", error);
+        const resetMessages = {
+          "auth/user-not-found": "Is email address se koi account register nahi hai.",
+          "auth/invalid-email": "Valid email address enter karo.",
+          "auth/too-many-requests": "Bahut zyada attempts ho gaye. Thodi der baad dobara try karo.",
+          "auth/network-request-failed": "Network error. Internet connection check karo."
+        };
+        errorBox.style.color = "#dc2626";
+        errorBox.textContent = resetMessages[error.code] || error.message || "Reset email nahi bhej paye. Dobara try karo.";
+      } finally {
+        forgotBtn.disabled = false;
+      }
+    });
+  }
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const button = form.querySelector("button[type='submit']");

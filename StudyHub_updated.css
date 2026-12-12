@@ -5305,3 +5305,36 @@ tbody tr:hover {
 .pdf-fullscreen-tools-toggle:hover {
     background: rgba(30, 41, 59, .52) !important;
 }
+
+.studyhub-forgot-row {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 0 10px;
+}
+
+.studyhub-forgot-row[hidden] {
+    display: none;
+}
+
+.studyhub-forgot-link {
+    border: 0;
+    padding: 4px 2px;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: opacity .2s ease;
+}
+
+.studyhub-forgot-link:hover:not(:disabled) {
+    text-decoration: underline;
+    opacity: .9;
+}
+
+.studyhub-forgot-link:disabled {
+    opacity: .55;
+    cursor: wait;
+}
