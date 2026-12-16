@@ -4322,8 +4322,9 @@ function renderDashboardPage() {
         .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0))
         .slice(0, 3);
 
-    const subjectRows = subjects.length
-        ? subjects.map(subject => `
+    const subjectsWithLearningItems = subjects.filter(subject => Number(subject.total) > 0);
+    const subjectRows = subjectsWithLearningItems.length
+        ? subjectsWithLearningItems.map(subject => `
             <div class="progress-item" data-searchable>
                 <div class="progress-info"><span>${escapeHTML(subject.name)}</span><strong>${subject.percent}%</strong></div>
                 <div class="progress-track"><div class="progress-fill" style="width:${subject.percent}%"></div></div>
@@ -4378,11 +4379,10 @@ function renderDashboardPage() {
             </div>
         </div>
 
-        <div class="panel">
+        <div class="panel dashboard-learning-progress-panel">
             <div class="calendar-heading-row"><h3 class="panel-title">Learning Progress</h3><button class="action-btn" type="button" data-dashboard-go="progress">Detailed report</button></div>
-            ${subjectRows}
-            <div class="progress-info" style="margin-top:12px"><span>Overall completion</span><strong>${syllabus.percent}%</strong></div>
-            <div class="progress-track"><div class="progress-fill" style="width:${syllabus.percent}%"></div></div>
+            ${syllabus.total > 0 ? subjectRows : '<p class="empty-state dashboard-learning-empty">No learning topics yet. Add subjects and topics in Syllabus to see your progress here.</p>'}
+            ${syllabus.total > 0 ? `<div class="progress-info" style="margin-top:12px"><span>Overall completion</span><strong>${syllabus.percent}%</strong></div><div class="progress-track"><div class="progress-fill" style="width:${syllabus.percent}%"></div></div>` : ''}
         </div>
 
         <div class="content-grid dashboard-lower-grid">
@@ -11710,7 +11710,17 @@ function studyHubStartCloudSync(user) {
         const fingerprintText = String(fingerprint);
         if (sessionStorage.getItem(reloadMarker) !== fingerprintText) {
           sessionStorage.setItem(reloadMarker, fingerprintText);
-          setTimeout(() => window.location.reload(), 80);
+          // Cloud hydration normally reloads once so module-level data arrays
+          // are rebuilt. Never do that while a timer is running: a hard reload
+          // sends the user back to Dashboard and interrupts the live session.
+          if (studyTimerState?.isRunning) {
+            console.info("StudyHub cloud data hydrated without reloading because the study timer is running.");
+            if (typeof currentPage !== "undefined" && typeof renderPage === "function") {
+              renderPage(currentPage);
+            }
+          } else {
+            setTimeout(() => window.location.reload(), 80);
+          }
         } else {
           const isModalOpen = Boolean(document.querySelector(".modal-overlay, .pdf-viewer-overlay"));
           if (!isModalOpen && typeof currentPage !== "undefined" && typeof renderPage === "function") renderPage(currentPage);
@@ -14298,4 +14308,46 @@ let studyHubQuizSelectionMode = false;
         window.studyHubQuizSelectedTopicIds = [];
         renderPage('quiz');
     });
+})();
+
+
+// =====================================
+// FINAL BUG FIXES — TIMER ROUTING + EMPTY LEARNING PROGRESS
+// =====================================
+(function studyHubFinalTimerAndDashboardFixes() {
+    if (typeof attachTimerEvents === "function" && !attachTimerEvents.__isolatesTimerControls) {
+        const previousAttachTimerEvents = attachTimerEvents;
+        const safeAttachTimerEvents = function () {
+            previousAttachTimerEvents.apply(this, arguments);
+            ["timerStart", "timerReset", "timerApplyCustom", "timerFullscreenBtn"].forEach(id => {
+                const control = document.getElementById(id);
+                if (!control || control.dataset.studyHubClickIsolated === "true") return;
+                control.dataset.studyHubClickIsolated = "true";
+                control.addEventListener("click", event => {
+                    // The control's own click handler has already run on the
+                    // same element; prevent unrelated page-level click routers.
+                    event.stopPropagation();
+                });
+            });
+        };
+        safeAttachTimerEvents.__isolatesTimerControls = true;
+        attachTimerEvents = safeAttachTimerEvents;
+    }
+
+    // Keep dashboard progress empty when no syllabus topics/subtopics exist,
+    // including when a subject shell remains after its last topic is deleted.
+    if (typeof renderDashboardPage === "function" && !renderDashboardPage.__emptyLearningProgressFixed) {
+        const previousDashboardRenderer = renderDashboardPage;
+        const emptySafeDashboardRenderer = function () {
+            const html = previousDashboardRenderer.apply(this, arguments);
+            const stats = typeof getStudyHubSyllabusStats === "function" ? getStudyHubSyllabusStats() : { total: 0 };
+            if (stats.total > 0) return html;
+            return html.replace(
+                /<div class="panel dashboard-learning-progress-panel">[\s\S]*?<\/div>\s*(?=<div class="content-grid dashboard-lower-grid">)/,
+                '<div class="panel dashboard-learning-progress-panel"><div class="calendar-heading-row"><h3 class="panel-title">Learning Progress</h3><button class="action-btn" type="button" data-dashboard-go="progress">View Projects</button></div><p class="empty-state dashboard-learning-empty">No learning topics yet. Add subjects and topics in Syllabus to see your progress here.</p></div>'
+            );
+        };
+        emptySafeDashboardRenderer.__emptyLearningProgressFixed = true;
+        renderDashboardPage = emptySafeDashboardRenderer;
+    }
 })();

@@ -5376,3 +5376,79 @@ tbody tr:hover {
 @media (max-width: 600px) {
     #resourceGrid.resource-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 18px !important; padding: 12px 6px 20px !important; }
 }
+
+
+/* =====================================
+   FINAL LAYOUT SPACING POLISH
+   Keep all existing visual styles; only add breathing room between boxes.
+   ===================================== */
+.page-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.page-body > .content-grid,
+.page-body > .stats-grid,
+.page-body > .panel,
+.page-body > .timer-dashboard,
+.page-body > .syllabus-summary,
+.page-body > .studyhub-daily-quiz-panel {
+    min-width: 0;
+}
+.content-grid,
+.stats-grid,
+.subject-list,
+.resource-grid,
+.project-grid,
+.notes-grid,
+.revision-grid,
+.bookmark-grid,
+.dashboard-grid,
+.cards-grid,
+.analytics-grid {
+    column-gap: 14px;
+    row-gap: 14px;
+}
+.content-grid > *,
+.stats-grid > *,
+.subject-list > *,
+.resource-grid > *,
+.project-grid > *,
+.notes-grid > *,
+.revision-grid > *,
+.bookmark-grid > *,
+.dashboard-grid > *,
+.cards-grid > *,
+.analytics-grid > * {
+    min-width: 0;
+    box-sizing: border-box;
+}
+.item-list,
+.task-list,
+.revision-list,
+.bookmark-list,
+.resource-list,
+.studyhub-quiz-picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.item-list > *,
+.task-list > *,
+.revision-list > *,
+.bookmark-list > *,
+.resource-list > * {
+    min-width: 0;
+}
+.dashboard-learning-empty {
+    margin: 12px 0 2px;
+    padding: 12px 14px;
+    border: 1px dashed var(--border-color, rgba(255,255,255,.16));
+    border-radius: 12px;
+}
+@media (max-width: 760px) {
+    .page-body { gap: 13px; }
+    .content-grid, .stats-grid, .subject-list, .resource-grid, .project-grid,
+    .notes-grid, .revision-grid, .bookmark-grid, .dashboard-grid, .cards-grid,
+    .analytics-grid { column-gap: 11px; row-gap: 11px; }
+}
