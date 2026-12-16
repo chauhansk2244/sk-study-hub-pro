@@ -1,4 +1,34 @@
 // =====================================
+// STUDYHUB - FRESH FIRST-RUN STATE
+// Clear old demo/user state once for this clean release. New customizations
+// are then stored normally and survive every later reload.
+// =====================================
+const STUDYHUB_FRESH_START_MARKER = "sh_studyhub_fresh_start_v3";
+let STUDYHUB_FRESH_START_RESET = false;
+try {
+    if (localStorage.getItem(STUDYHUB_FRESH_START_MARKER) !== "done") {
+        const keysToClear = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith("studyhub_")) keysToClear.push(key);
+        }
+        keysToClear.forEach(key => localStorage.removeItem(key));
+        localStorage.setItem(STUDYHUB_FRESH_START_MARKER, "done");
+        STUDYHUB_FRESH_START_RESET = true;
+    }
+} catch (error) {
+    console.warn("StudyHub fresh-start cleanup could not complete:", error);
+}
+const STUDYHUB_NOTES_DB_CLEANUP = STUDYHUB_FRESH_START_RESET && window.indexedDB
+    ? new Promise(resolve => {
+        try {
+            const request = indexedDB.deleteDatabase("StudyHubNotesDB");
+            request.onsuccess = request.onerror = request.onblocked = () => resolve();
+        } catch (_) { resolve(); }
+    })
+    : Promise.resolve();
+
+// =====================================
 // STUDYHUB - PAGE SYSTEM
 // =====================================
 
@@ -26,7 +56,7 @@ let notesReady = false;
 // Open database
 
 function openNotesDatabase() {
-  return new Promise((resolve, reject) => {
+  return STUDYHUB_NOTES_DB_CLEANUP.then(() => new Promise((resolve, reject) => {
     if (!window.indexedDB) {
       reject(new Error("IndexedDB is not supported in this browser."));
 
@@ -48,7 +78,7 @@ function openNotesDatabase() {
     request.onsuccess = () => resolve(request.result);
 
     request.onerror = () => reject(request.error);
-  });
+  }));
 }
 
 // Shared database connection promise
@@ -364,20 +394,20 @@ const pages = {
   // 5. STUDY TIMER
   timer: {
     title: "Study Timer",
-    subtitle: "Focus on your learning with a Pomodoro timer.",
+    subtitle: "Choose your timer mode and start whenever you are ready.",
 
     html: `
 
             <div class="panel timer-panel">
 
-                <span class="badge">POMODORO SESSION</span>
+                <span class="badge">TIMER READY</span>
 
                 <div class="timer-display" id="timerDisplay">
-                    25:00
+                    00:00
                 </div>
 
                 <p class="page-subtitle" id="timerStatus">
-                    Ready to focus? Start your study session.
+                    Timer is clear. Choose a mode or set a duration, then press Start.
                 </p>
 
                 <div class="timer-controls">
@@ -529,7 +559,7 @@ const pages = {
 
                     <div class="custom-theme-editor">
                         <h4>Custom RGB Theme</h4>
-                        <p>Apna accent colour RGB values se set karein (0–255).</p>
+                        <p>Set your accent color using RGB values (0–255).</p>
                         <div class="rgb-controls">
                             <label>R <input id="customThemeR" type="number" min="0" max="255" value="168"></label>
                             <label>G <input id="customThemeG" type="number" min="0" max="255" value="85"></label>
@@ -542,7 +572,7 @@ const pages = {
 
                     <div class="custom-appearance-editor">
                         <h4>Background Customizer</h4>
-                        <p>Background ke liye solid colour ya advanced gradient banayein.</p>
+                        <p>Choose a solid background color or create an advanced gradient.</p>
                         <div class="appearance-control-grid">
                             <label>Background style <select id="customBgMode"><option value="gradient">Advanced Gradient</option><option value="solid">Solid Colour</option></select></label>
                             <label>Gradient angle <input id="customBgAngle" type="number" min="0" max="360" value="135"></label>
@@ -555,7 +585,7 @@ const pages = {
 
                     <div class="custom-appearance-editor">
                         <h4>Text Colour Customizer</h4>
-                        <p>Text ka RGB colour select karein; preview turant dekhein.</p>
+                        <p>Select the RGB text color and preview your changes instantly.</p>
                         <div class="appearance-control-grid">
                             <label>Text colour <input id="customTextColor" type="color" value="#f1f5ff"></label>
                             <label>R <input id="customTextR" type="number" min="0" max="255" value="241"></label>
@@ -567,7 +597,7 @@ const pages = {
                     </div>
                     <div class="custom-appearance-editor">
                         <h4>Layout & Cards Background Customizer</h4>
-                        <p>Navbar, sidebar, main area aur sabhi cards ke background alag-alag set karein.</p>
+                        <p>Set separate background colors for the navbar, sidebar, main area, and cards.</p>
                         <div class="appearance-control-grid">
                             <label>Navbar background <input id="customNavbarBg" type="color" value="#10172b"></label>
                             <label>Sidebar background <input id="customSidebarBg" type="color" value="#10172b"></label>
@@ -582,7 +612,7 @@ const pages = {
 
                     <div class="appearance-reset-row">
                         <button class="action-btn" id="resetAppearance" type="button">Reset All Appearance</button>
-                        <small>Reset karne par theme, background aur text default ho jayenge.</small>
+                        <small>Resetting restores the default theme, background, and text colors.</small>
                     </div>
 
                 </div>
@@ -878,7 +908,7 @@ function renderSyllabusPage() {
                         : `
 
                         <p class="empty-state">
-                            Abhi koi topic add nahi hua hai.
+                            No topics have been added yet.
                         </p>
 
                     `
@@ -1002,8 +1032,8 @@ function renderSyllabusPage() {
                     <h3>No Syllabus Added Yet</h3>
 
                     <p>
-                        Apna pehla subject add karne ke liye
-                        Add Syllabus button par click karo.
+                        Add your first subject by
+                        clicking the Add Syllabus button.
                     </p>
 
                 </div>
@@ -1243,8 +1273,8 @@ function renderNotesPage() {
                     <h3>No Notes Added Yet</h3>
 
                     <p>
-                        Apna pehla note ya PDF upload karne ke liye
-                        Add Notes button par click karo.
+                        Upload your first note or PDF by
+                        clicking the Add Notes button.
                     </p>
 
                 </div>
@@ -1871,9 +1901,9 @@ function renderCalendarMonthView() {
                         .join("")
 
                     : `<div class="calendar-empty">
-                        Is date par koi event nahi hai.
+                        There are no events on this date.
                         <br><br>
-                        Add Event button se naya event create karo.
+                        Select Add Event to create a new event.
                     </div>`
 
                 }
@@ -2002,7 +2032,7 @@ function renderCalendarDayView() {
                 ? items.map(renderCalendarEventCard).join("")
 
                 : `<div class="calendar-empty">
-                    Aaj koi event schedule nahi hai.
+                    No events are scheduled for today.
                 </div>`
 
             }
@@ -2063,7 +2093,7 @@ function renderCalendarAgendaView() {
     return content || `
 
         <div class="calendar-empty">
-            Agle 45 din mein koi event nahi mila.
+            No events were found in the next 45 days.
         </div>
 
     `;
@@ -2251,9 +2281,9 @@ function renderCalendarStudyTimetable() {
             ${rows || `
 
                 <div class="calendar-empty">
-                    Abhi koi study schedule nahi hai.
+                    No study schedule has been added yet.
                     <br><br>
-                    Add Study Slot se apna weekly timetable banao.
+                    Select Add Study Slot to create your weekly timetable.
                 </div>
 
             `}
@@ -2481,8 +2511,8 @@ function renderCalendarWeeklyChart() {
 
             <p class="page-subtitle" style="margin-top:13px">
 
-                Study Timer se record ki gayi padhai yahan
-                automatically show hogi.
+                Study sessions recorded by the Study Timer will appear here
+                automatically.
 
             </p>
 
@@ -3025,9 +3055,8 @@ function openCalendarEventModal(eventId = null, presetCategory = null) {
 
                     <p class="calendar-notification-info">
 
-                        Reminder notifications ke liye browser permission
-                        enable karna zaroori hai. Repeat event ko edit karne
-                        par uski poori series update hogi.
+                        Browser permission must be enabled for reminder notifications. Editing a recurring event
+                        updates the entire series.
 
                     </p>
 
@@ -4300,7 +4329,7 @@ function renderDashboardPage() {
                 <div class="progress-track"><div class="progress-fill" style="width:${subject.percent}%"></div></div>
             </div>
         `).join("")
-        : `<p class="empty-state">Syllabus mein subject add karoge to progress yahan dikhega.</p>`;
+        : `<p class="empty-state">Add a subject in Syllabus to see your progress here.</p>`;
 
     const todayTaskRows = todayTasks.length
         ? todayTasks.slice(0, 4).map(task => `
@@ -4309,7 +4338,7 @@ function renderDashboardPage() {
                 <span class="badge">Pending</span>
             </div>
         `).join("")
-        : `<p class="empty-state">Aaj ke liye koi pending due task nahi hai.</p>`;
+        : `<p class="empty-state">There are no pending tasks due today.</p>`;
 
     const upcomingRows = upcoming.length
         ? upcoming.map(item => `
@@ -4318,7 +4347,7 @@ function renderDashboardPage() {
                 <span class="badge">Upcoming</span>
             </div>
         `).join("")
-        : `<p class="empty-state">Abhi koi upcoming deadline ya calendar event nahi hai.</p>`;
+        : `<p class="empty-state">There are no upcoming deadlines or calendar events.</p>`;
 
     const notesRows = recentNotes.length
         ? recentNotes.map(note => `
@@ -4327,11 +4356,11 @@ function renderDashboardPage() {
                 <span class="badge">${note.pdfBlob ? "PDF" : "Note"}</span>
             </div>
         `).join("")
-        : `<p class="empty-state">Abhi notes nahi hain. Apne notes yahan manage kar sakte ho.</p>`;
+        : `<p class="empty-state">There are no notes yet. You can manage your notes here.</p>`;
 
     return `
         <div class="stats-grid">
-            <div class="stat-card" data-searchable><div class="stat-icon">◷</div><p>Today's Study Time</p><h2 id="dashboardTodayStudyTime">${escapeHTML(formatStudyDuration(todaySeconds))}</h2><small>Timer se recorded</small></div>
+            <div class="stat-card" data-searchable><div class="stat-icon">◷</div><p>Today's Study Time</p><h2 id="dashboardTodayStudyTime">${escapeHTML(formatStudyDuration(todaySeconds))}</h2><small>Recorded by timer</small></div>
             <div class="stat-card" data-searchable><div class="stat-icon">☑</div><p>Task Completion</p><h2>${completedTasks} / ${totalTasks}</h2><small>${pendingTasks} tasks pending</small></div>
             <div class="stat-card" data-searchable><div class="stat-icon">▤</div><p>Syllabus Progress</p><h2>${syllabus.percent}%</h2><small>${syllabus.completed} of ${syllabus.total} learning items</small></div>
             <div class="stat-card" data-searchable><div class="stat-icon">🔥</div><p>Study Streak</p><h2>${streak} ${streak === 1 ? "Day" : "Days"}</h2><small>${totalNotes} saved notes</small></div>
@@ -4410,7 +4439,7 @@ function renderRevisionPage() {
                 <button class="small-button" type="button" data-revision-action="mark" data-revision-id="${escapeHTML(unit.id)}">Mark Revised</button>
             </div>
         `;
-    }).join("") : `<div class="empty-syllabus"><h3>No completed topics yet</h3><p>Syllabus mein topics complete karoge to woh yahan revision ke liye aa jayenge.</p><button class="action-btn" type="button" data-dashboard-go="syllabus">Open Syllabus</button></div>`;
+    }).join("") : `<div class="empty-syllabus"><h3>No completed topics yet</h3><p>Complete topics in Syllabus to add them to your revision queue.</p><button class="action-btn" type="button" data-dashboard-go="syllabus">Open Syllabus</button></div>`;
 
     return `
         <div class="stats-grid">
@@ -4420,7 +4449,7 @@ function renderRevisionPage() {
             <div class="stat-card"><p>Revision System</p><h2>Active</h2><small>Spaced repetition</small></div>
         </div>
         <div class="panel">
-            <div class="calendar-heading-row"><div><h3 class="panel-title">Revision Queue</h3><p class="panel-description">Completed syllabus topics yahan automatically aate hain. Har revision ke baad next review date aage badhegi.</p></div><select id="revisionFilter" class="task-filter-select"><option value="due">Due now</option><option value="all">All completed</option></select></div>
+            <div class="calendar-heading-row"><div><h3 class="panel-title">Revision Queue</h3><p class="panel-description">Completed syllabus topics appear here automatically. Each revision updates the next review date.</p></div><select id="revisionFilter" class="task-filter-select"><option value="due">Due now</option><option value="all">All completed</option></select></div>
             <div class="revision-list" id="revisionList">${allRows}</div>
         </div>
     `;
@@ -4491,7 +4520,7 @@ function renderQuizIntro() {
         <div class="panel">
             <span class="badge">KNOWLEDGE CHECK</span>
             <h3 class="panel-title" style="margin-top:14px">Start a Practice Quiz</h3>
-            <p class="panel-description">Category choose karo. Har question ka answer aur explanation milega. Result automatically save hoga.</p>
+            <p class="panel-description">Choose a category. Each question includes an answer and explanation. Results are saved automatically.</p>
             <div class="task-filters">
                 <select id="quizCategory" class="task-filter-select">${categories}</select>
                 <button class="primary-btn" type="button" data-quiz-action="start">Start Quiz</button>
@@ -4506,7 +4535,7 @@ function renderQuizIntro() {
             <h3 class="panel-title">Recent Quiz Attempts</h3>
             ${attempts ? quizAttempts.slice(0, 5).map(item => `
                 <div class="list-item"><div class="item-info"><strong>${escapeHTML(item.category)}</strong><small>${escapeHTML(new Date(item.date).toLocaleString("en-IN"))}</small></div><span class="badge">${item.score}/${item.total} · ${item.percent}%</span></div>
-            `).join("") : `<p class="empty-state">Abhi koi quiz attempt nahi hua.</p>`}
+            `).join("") : `<p class="empty-state">No quiz attempts yet.</p>`}
         </div>
     `;
 }
@@ -4547,7 +4576,7 @@ function renderQuizSession() {
             ${quizState.answered ? `
                 <p class="quiz-feedback ${quizState.selectedIndex === question.answer ? "correct" : "wrong"}">${quizState.selectedIndex === question.answer ? "Correct answer! " : "Wrong answer! "}${escapeHTML(question.explain)}</p>
                 <button class="primary-btn" type="button" data-quiz-action="next">${quizState.index === quizState.questions.length - 1 ? "Show Result" : "Next Question"}</button>
-            ` : `<p class="page-subtitle">Ek option choose karo. Answer select karne ke baad explanation show hoga.</p>`}
+            ` : `<p class="page-subtitle">Select an option to see the explanation after answering.</p>`}
         </div>
     `;
 }
@@ -4688,7 +4717,7 @@ function renderProgressPage() {
             <div class="progress-info"><span>${escapeHTML(subject.name)}</span><strong>${subject.completed}/${subject.total} · ${subject.percent}%</strong></div>
             <div class="progress-track"><div class="progress-fill" style="width:${subject.percent}%"></div></div>
         </div>
-    `).join("") : `<p class="empty-state">Syllabus data add karne ke baad subject report yahan aayegi.</p>`;
+    `).join("") : `<p class="empty-state">Subject reports will appear here after you add syllabus data.</p>`;
 
     const chart = days.map(day => `
         <div class="chart-column" title="${day.label}: ${escapeHTML(formatStudyDuration(day.seconds))}">
@@ -4732,8 +4761,8 @@ function renderBookmarkPage() {
     `).join("");
 
     return `
-        <div class="panel"><div class="calendar-heading-row"><div><h3 class="panel-title">Saved Learning Resources</h3><p class="panel-description">Resources page par save ki hui links yahan milengi.</p></div><span class="badge">${savedResources.length} Saved</span></div></div>
-        <div class="bookmark-list">${cards || `<div class="empty-syllabus"><h3>No bookmarks yet</h3><p>Resources page se useful learning links save karo.</p><button class="action-btn" type="button" data-dashboard-go="resources">Browse Resources</button></div>`}</div>
+        <div class="panel"><div class="calendar-heading-row"><div><h3 class="panel-title">Saved Learning Resources</h3><p class="panel-description">Resources saved on the Resources page will appear here.</p></div><span class="badge">${savedResources.length} Saved</span></div></div>
+        <div class="bookmark-list">${cards || `<div class="empty-syllabus"><h3>No bookmarks yet</h3><p>Save useful learning links on the Resources page to access them here.</p><button class="action-btn" type="button" data-dashboard-go="resources">Browse Resources</button></div>`}</div>
     `;
 }
 
@@ -5055,7 +5084,7 @@ if (globalSearch) globalSearch.addEventListener("input", () => {
 
 const themes = ["purple", "blue", "green", "light", "orange", "pink", "cyan", "red", "midnight", "custom"];
 
-let currentTheme = "purple";
+let currentTheme = "midnight";
 
 const themeToggle = document.getElementById("themeToggle");
 const themeName = document.getElementById("themeName");
@@ -5281,7 +5310,7 @@ pageContent.addEventListener("click", (event) => {
     ["studyhub_theme_v1", "studyhub_custom_rgb_v1", "studyhub_custom_background_v1", "studyhub_custom_text_v1", "studyhub_custom_layout_backgrounds_v1"].forEach((key) => { try { localStorage.removeItem(key); } catch (_) {} });
     ["--accent", "--accent2", "--accent-soft", "--bg", "--text", "--custom-navbar-bg", "--custom-sidebar-bg", "--custom-main-bg", "--custom-cards-bg"].forEach((name) => document.documentElement.style.removeProperty(name));
     document.body.style.removeProperty("background");
-    applyTheme("purple");
+    applyTheme("midnight");
     const bgMode = document.getElementById("customBgMode"); if (bgMode) bgMode.value = APPEARANCE_DEFAULTS.bgMode;
     const bg1 = document.getElementById("customBgColor1"); if (bg1) bg1.value = APPEARANCE_DEFAULTS.bg1;
     const bg2 = document.getElementById("customBgColor2"); if (bg2) bg2.value = APPEARANCE_DEFAULTS.bg2;
@@ -5590,8 +5619,8 @@ function getTaskCardsHTML() {
                 <h3>No Tasks Found</h3>
 
                 <p>
-                    Search ya filters change karo,
-                    ya ek naya task add karo.
+                    Change your search or filters,
+                    or add a new task.
                 </p>
 
             </div>
@@ -6532,11 +6561,11 @@ function getDefaultStudyTimerState() {
 
     return {
 
-        mode: "pomodoro",
+        mode: "stopwatch",
 
-        duration: 25 * 60,
+        duration: 0,
 
-        remaining: 25 * 60,
+        remaining: 0,
 
         isRunning: false,
 
@@ -6556,7 +6585,7 @@ function getDefaultStudyTimerState() {
 
         todayDate: getStudyTimerDate(),
 
-        statusMessage: "Ready to focus? Start your study session."
+        statusMessage: "Timer is clear. Choose a mode or set a duration, then press Start."
 
     };
 
@@ -6617,33 +6646,38 @@ function loadStudyTimerState() {
             );
 
 
-            // Restore countdown after refresh
-
-            if (state.isRunning && state.mode !== "stopwatch") {
-
-                state.remaining = Math.max(
-                    0,
-                    Math.ceil((state.endsAt - Date.now()) / 1000)
-                );
-
-                if (state.remaining <= 0) {
-
-                    state.remaining = 0;
-
-                    state.isRunning = false;
-
-                    state.endsAt = null;
-
-                    state.statusMessage = "Session completed! Great work.";
-
-                    if (
-                        ["pomodoro", "deepFocus", "custom"].includes(state.mode)
-                    ) {
-                        state.completedSessions++;
+            // A page reload must never auto-start the timer.
+            // Freeze any previously running session and require an explicit Start click.
+            if (state.isRunning) {
+                if (state.mode === "stopwatch") {
+                    const startedAt = Number(state.stopwatchStartedAt);
+                    if (Number.isFinite(startedAt) && startedAt > 0) {
+                        state.stopwatchElapsed = Math.max(
+                            0,
+                            Number(state.stopwatchElapsed) || 0,
+                            Math.floor((Date.now() - startedAt) / 1000) +
+                                (Number(state.stopwatchElapsed) || 0)
+                        );
                     }
-
+                    state.stopwatchStartedAt = null;
+                } else {
+                    const endsAt = Number(state.endsAt);
+                    if (Number.isFinite(endsAt) && endsAt > 0) {
+                        state.remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+                    }
+                    if (state.remaining <= 0) {
+                        state.remaining = 0;
+                        state.statusMessage = "Session completed! Great work.";
+                        if (["pomodoro", "deepFocus", "custom"].includes(state.mode)) {
+                            state.completedSessions++;
+                        }
+                    } else {
+                        state.statusMessage = "Timer paused after page reload. Press Start to continue.";
+                    }
+                    state.endsAt = null;
                 }
-
+                state.isRunning = false;
+                state.lastTickAt = null;
             }
 
             return state;
@@ -6999,14 +7033,14 @@ function renderTimerPage() {
                         <div class="timer-ring-inner">
 
                             <small id="timerTypeLabel">
-                                POMODORO
+                                STOPWATCH
                             </small>
 
                             <div
                                 class="timer-display"
                                 id="timerDisplay">
 
-                                25:00
+                                00:00
 
                             </div>
 
@@ -7084,7 +7118,7 @@ function renderTimerPage() {
 
                             placeholder="Minutes"
 
-                            value="30"
+                            value=""
 
                         >
 
@@ -8098,14 +8132,10 @@ document.addEventListener(
     updateTimerFullscreenButton
 );
 // =====================================
-// RESTORE TIMER AFTER REFRESH
+// TIMER START REQUIRES AN EXPLICIT USER ACTION
 // =====================================
-
-if (studyTimerState.isRunning) {
-
-    startStudyTimerTicker();
-
-}
+// Running state is intentionally paused by loadStudyTimerState() after reload.
+// Do not start the ticker automatically during application startup.
 // =====================================
 // REVISION SYSTEM
 // =====================================
@@ -8428,7 +8458,7 @@ function closeSyllabusModal() {
 // SYLLABUS BUTTON CLICK EVENTS
 // =====================================
 
-pageContent.addEventListener("click", (event) => {
+document.addEventListener("click", (event) => {
   if (currentPage !== "syllabus") return;
 
   // Close modal when clicking outside
@@ -8563,7 +8593,7 @@ pageContent.addEventListener("click", (event) => {
 // SAVE SUBJECT / TOPIC / SUBTOPIC
 // =====================================
 
-pageContent.addEventListener("submit", (event) => {
+document.addEventListener("submit", (event) => {
   const form = event.target.closest("[data-syllabus-form]");
 
   if (!form || currentPage !== "syllabus") return;
@@ -9764,8 +9794,8 @@ async function openNotesPDF(noteId) {
                     </div>
 
                     <div class="pdf-error">
-                        PDF open nahi ho payi.
-                        File damaged, password protected ya unsupported ho sakti hai.
+                        The PDF could not be opened.
+                        The file may be damaged, password-protected, or unsupported.
                     </div>
 
                 </div>
@@ -10206,7 +10236,7 @@ function openPDFTextEditor(layer, point) {
     editor.className = "pdf-text-editor";
     editor.innerHTML = `
       <div class="pdf-text-editor-head"><span>✎ Add PDF Text</span><button type="button" data-text-editor="close" aria-label="Close">×</button></div>
-      <textarea class="pdf-text-editor-input" placeholder="Yahan text likho..." rows="3"></textarea>
+      <textarea class="pdf-text-editor-input" placeholder="Enter your text..." rows="3"></textarea>
       <div class="pdf-text-editor-controls">
         <label>Size <input type="range" min="12" max="96" value="28" data-text-size></label>
         <strong data-text-size-label>28 px</strong>
@@ -10833,17 +10863,17 @@ function getCustomQuizQuestionManagerHTML() {
                 <button class="action-btn delete-btn" type="button" data-custom-quiz-action="delete" data-question-id="${escapeHTML(question.id)}">Delete</button>
             </div>
         </div>
-    `).join("") : `<p class="empty-state">Abhi tumne apne custom questions add nahi kiye hain.</p>`;
+    `).join("") : `<p class="empty-state">You have not added any custom questions yet.</p>`;
 
     return `
         <div class="panel" id="customQuizManager">
             <div class="calendar-heading-row">
-                <div><h3 class="panel-title">Create & Manage Questions</h3><p class="panel-description">Apne questions banao, edit karo ya delete karo. Nayi category likhne se naya quiz category bhi ban jayega.</p></div>
+                <div><h3 class="panel-title">Create & Manage Questions</h3><p class="panel-description">Create, edit, or delete your own questions. Each new category becomes available as a quiz category.</p></div>
                 <span class="badge">${customQuizQuestions.length} Custom</span>
             </div>
             <form id="customQuizForm" class="studyhub-manager-form">
                 <input type="hidden" name="questionId" id="customQuizQuestionId" value="">
-                <label>Category<input class="task-filter-input" name="category" id="customQuizCategory" maxlength="40" required placeholder="e.g. JavaScript DOM"></label>
+                <label>Category<input class="task-filter-input" name="category" id="customQuizCategory" maxlength="40" required placeholder="Enter a category"></label>
                 <label>Question<input class="task-filter-input" name="question" id="customQuizQuestion" maxlength="240" required placeholder="Write your question"></label>
                 <div class="studyhub-form-grid">
                     <label>Option A<input class="task-filter-input" name="option0" id="customQuizOption0" maxlength="120" required></label>
@@ -10935,7 +10965,7 @@ pageContent.addEventListener("submit", event => {
         q: questionText,
         options,
         answer: Math.min(3, Math.max(0, Number(data.get("answer")) || 0)),
-        explain: String(data.get("explain") || "").trim() || "Correct answer ko revise karke concept yaad rakho."
+        explain: String(data.get("explain") || "").trim() || "Review the correct answer to reinforce the concept."
     };
     if (existingId) {
         const index = customQuizQuestions.findIndex(item => item.id === existingId);
@@ -10978,15 +11008,15 @@ function getCustomVideoResourceManagerHTML() {
                 <button class="action-btn delete-btn" type="button" data-custom-resource-action="delete" data-resource-id="${escapeHTML(item.id)}">Delete</button>
             </div>
         </div>
-    `).join("") : `<p class="empty-state">Abhi koi custom video add nahi kiya gaya.</p>`;
+    `).join("") : `<p class="empty-state">No custom videos have been added yet.</p>`;
 
     return `
         <div class="panel" id="customVideoManager">
-            <div class="calendar-heading-row"><div><h3 class="panel-title">Add Your Study Videos</h3><p class="panel-description">YouTube, Vimeo ya kisi bhi valid HTTPS video link ko resource library mein save karo.</p></div><span class="badge">${customVideoResources.length} Videos</span></div>
+            <div class="calendar-heading-row"><div><h3 class="panel-title">Add Your Study Videos</h3><p class="panel-description">Save a YouTube, Vimeo, or any valid HTTPS video link to your resource library.</p></div><span class="badge">${customVideoResources.length} Videos</span></div>
             <form id="customVideoForm" class="studyhub-manager-form">
                 <input type="hidden" name="resourceId" id="customVideoId" value="">
                 <div class="studyhub-form-grid">
-                    <label>Video title<input class="task-filter-input" name="title" id="customVideoTitle" maxlength="100" required placeholder="e.g. JavaScript DOM Tutorial"></label>
+                    <label>Video title<input class="task-filter-input" name="title" id="customVideoTitle" maxlength="100" required placeholder="Enter video title"></label>
                     <label>Category<select class="task-filter-select" name="category" id="customVideoCategory"><option>HTML</option><option>CSS</option><option>JavaScript</option><option>React</option><option>Backend</option><option>Tools</option><option>Other</option></select></label>
                 </div>
                 <label>Video URL<input class="task-filter-input" name="url" id="customVideoUrl" type="url" maxlength="1000" required placeholder="https://www.youtube.com/watch?v=..."></label>
@@ -11384,9 +11414,8 @@ function openStudyHubProfileModal() {
                     <div class="studyhub-security-note">
                         <span>ⓘ</span>
                         <p>
-                            Same email se is browser par sign in karne par
-                            saved profile load hogi. Secure password login
-                            aur cloud sync ke liye backend zaroori hai.
+                            Signing in with the same email in this browser loads your saved profile. Secure password authentication
+                            and cloud sync require a backend.
                         </p>
                     </div>
 
@@ -11449,10 +11478,27 @@ function setupStudyHubProfileControl() {
                 const updated = { ...studyHubProfile, photo: "" };
                 if (saveStudyHubProfile(updated)) renderStudyHubProfileControl();
             } else if (action === "logout") {
-                studyHubSignedIn = false;
-                try { sessionStorage.removeItem(STUDYHUB_SESSION_KEY); } catch (_) {}
-                studyHubActiveEmail = "";
-                renderStudyHubProfileControl();
+                const confirmed = window.confirm("Are you sure you want to log out of StudyHub? Your account data will be saved online and cleared from this browser.");
+                if (!confirmed) return;
+                try {
+                    if (studyHubFirestore && !studyHubCloudReadyForWrites) throw new Error("Account data is still syncing. Please try logging out again in a moment.");
+                    clearTimeout(window.__studyHubCloudSaveTimer);
+                    await studyHubPushCloudData();
+                    if (typeof window.studyHubPushNotesCloud === "function") await window.studyHubPushNotesCloud();
+                    if (studyHubCloudUnsubscribe) studyHubCloudUnsubscribe();
+                    studyHubCloudUnsubscribe = null;
+                    if (typeof window.studyHubStopNotesCloudSync === "function") window.studyHubStopNotesCloudSync();
+                    await studyHubFirebaseAuth?.signOut();
+                    await window.studyHubClearLocalUserData?.({ clearNotes: true });
+                    studyHubSignedIn = false;
+                    studyHubActiveEmail = "";
+                    studyHubProfile = null;
+                    try { sessionStorage.removeItem(STUDYHUB_SESSION_KEY); } catch (_) {}
+                    window.location.reload();
+                } catch (error) {
+                    console.error("StudyHub logout failed:", error);
+                    alert("Logout could not be completed. Your data has not been cleared. Please try again.");
+                }
             }
             return;
         }
@@ -11482,7 +11528,7 @@ function setupStudyHubProfileControl() {
                     canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
                     const photoData = canvas.toDataURL("image/jpeg", 0.68);
                     const user = studyHubFirebaseAuth?.currentUser;
-                    if (!user || !studyHubFirestore) throw new Error("Pehle apne StudyHub account mein sign in karo.");
+                    if (!user || !studyHubFirestore) throw new Error("Sign in to your StudyHub account first.");
                     await studyHubFirestore.collection("users").doc(user.uid).set({ photoData, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
                     studyHubProfile = { ...(studyHubProfile || {}), photo: photoData };
                     saveStudyHubProfile(studyHubProfile);
@@ -11584,6 +11630,7 @@ let studyHubFirebaseAuth = null;
 let studyHubFirestore = null;
 let studyHubCloudUnsubscribe = null;
 let studyHubApplyingCloudData = false;
+let studyHubCloudReadyForWrites = false;
 let studyHubAuthMode = "login";
 
 try {
@@ -11600,7 +11647,7 @@ function studyHubGetSyncData() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (!key || !key.startsWith("studyhub_") || key === STUDYHUB_ACCOUNTS_KEY || key === STUDYHUB_SESSION_KEY) continue;
+    if (!key || !key.startsWith("studyhub_") || key === STUDYHUB_ACCOUNTS_KEY || key === STUDYHUB_PROFILE_KEY || key === STUDYHUB_SESSION_KEY || key === "studyhub_sync_owner_uid_v1") continue;
     try { data[key] = localStorage.getItem(key); } catch (_) {}
   }
   return data;
@@ -11608,7 +11655,7 @@ function studyHubGetSyncData() {
 
 async function studyHubPushCloudData() {
   const user = studyHubFirebaseAuth?.currentUser;
-  if (!user || !studyHubFirestore || studyHubApplyingCloudData) return;
+  if (!user || !studyHubFirestore || studyHubApplyingCloudData || !studyHubCloudReadyForWrites) return;
   try {
     await studyHubFirestore.collection("users").doc(user.uid).collection("appData").doc("main")
       .set({ values: studyHubGetSyncData(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
@@ -11627,29 +11674,59 @@ function studyHubSetCloudStatus(message, success) {
 
 function studyHubStartCloudSync(user) {
   if (studyHubCloudUnsubscribe) studyHubCloudUnsubscribe();
+  studyHubCloudReadyForWrites = false;
   const ref = studyHubFirestore.collection("users").doc(user.uid).collection("appData").doc("main");
   studyHubSetCloudStatus("Connecting your StudyHub data…", true);
   studyHubCloudUnsubscribe = ref.onSnapshot(async snapshot => {
     if (!snapshot.exists || !snapshot.data()?.values) {
+      studyHubCloudReadyForWrites = true;
       await studyHubPushCloudData();
       return;
     }
     const values = snapshot.data().values || {};
     studyHubApplyingCloudData = true;
+    let cloudDataChanged = false;
     try {
-      Object.entries(values).forEach(([key, value]) => {
-        if (key.startsWith("studyhub_") && key !== STUDYHUB_ACCOUNTS_KEY && key !== STUDYHUB_SESSION_KEY && typeof value === "string") {
-          localStorage.setItem(key, value);
-        }
+      const preservedKeys = new Set([STUDYHUB_FRESH_START_MARKER, STUDYHUB_PROFILE_KEY, STUDYHUB_ACCOUNTS_KEY, "studyhub_sync_owner_uid_v1"]);
+      const remoteKeys = new Set(Object.keys(values).filter(key => key.startsWith("studyhub_") && !preservedKeys.has(key) && typeof values[key] === "string"));
+      const localKeys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith("studyhub_") && !preservedKeys.has(key)) localKeys.push(key);
+      }
+      localKeys.forEach(key => {
+        if (!remoteKeys.has(key)) { localStorage.removeItem(key); cloudDataChanged = true; }
       });
-      if (typeof loadSyllabusData === "function") { try { syllabusData = loadSyllabusData(); } catch (_) {} }
-      const isModalOpen = Boolean(document.querySelector(".modal-overlay, .pdf-viewer-overlay"));
-      if (!isModalOpen && typeof currentPage !== "undefined" && typeof renderPage === "function") renderPage(currentPage);
+      remoteKeys.forEach(key => {
+        const value = values[key];
+        if (localStorage.getItem(key) !== value) { localStorage.setItem(key, value); cloudDataChanged = true; }
+      });
+      if (cloudDataChanged) {
+        // Rebuild module-level arrays, objects and timer state from the restored account data.
+        const reloadMarker = `studyhub_cloud_hydrated_${user.uid}`;
+        const fingerprintSource = Object.keys(values).sort().map(key => `${key}:${values[key]}`).join("|");
+        let fingerprint = 0;
+        for (let i = 0; i < fingerprintSource.length; i++) fingerprint = ((fingerprint << 5) - fingerprint + fingerprintSource.charCodeAt(i)) | 0;
+        const fingerprintText = String(fingerprint);
+        if (sessionStorage.getItem(reloadMarker) !== fingerprintText) {
+          sessionStorage.setItem(reloadMarker, fingerprintText);
+          setTimeout(() => window.location.reload(), 80);
+        } else {
+          const isModalOpen = Boolean(document.querySelector(".modal-overlay, .pdf-viewer-overlay"));
+          if (!isModalOpen && typeof currentPage !== "undefined" && typeof renderPage === "function") renderPage(currentPage);
+        }
+      } else {
+        if (typeof loadSyllabusData === "function") { try { syllabusData = loadSyllabusData(); } catch (_) {} }
+        const isModalOpen = Boolean(document.querySelector(".modal-overlay, .pdf-viewer-overlay"));
+        if (!isModalOpen && typeof currentPage !== "undefined" && typeof renderPage === "function") renderPage(currentPage);
+      }
       studyHubSetCloudStatus("Synced across devices", true);
     } finally {
       studyHubApplyingCloudData = false;
+      studyHubCloudReadyForWrites = true;
     }
   }, error => {
+    studyHubCloudReadyForWrites = false;
     console.error("StudyHub cloud listener error:", error);
     studyHubSetCloudStatus("Sync error — check Firebase Rules", false);
   });
@@ -11659,7 +11736,7 @@ function studyHubStartCloudSync(user) {
 const studyHubOriginalLocalStorageSetItem = Storage.prototype.setItem;
 Storage.prototype.setItem = function(key, value) {
   studyHubOriginalLocalStorageSetItem.call(this, key, value);
-  if (this === window.localStorage && String(key).startsWith("studyhub_") && !studyHubApplyingCloudData) {
+  if (this === window.localStorage && String(key).startsWith("studyhub_") && !studyHubApplyingCloudData && studyHubCloudReadyForWrites && ![STUDYHUB_ACCOUNTS_KEY, STUDYHUB_PROFILE_KEY, "studyhub_sync_owner_uid_v1"].includes(String(key))) {
     clearTimeout(window.__studyHubCloudSaveTimer);
     window.__studyHubCloudSaveTimer = setTimeout(studyHubPushCloudData, 700);
   }
@@ -11707,7 +11784,7 @@ function openStudyHubProfileModal() {
       errorBox.textContent = "Saving…";
       try {
         const user = studyHubFirebaseAuth.currentUser;
-        if (!user) throw new Error("Session expire ho gaya. Dobara sign in karo.");
+        if (!user) throw new Error("Your session has expired. Please sign in again.");
         await user.updateProfile({ displayName: updatedName });
         await studyHubFirestore.collection("users").doc(user.uid).set({ name: updatedName, email: user.email || "", updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
         studyHubProfile = { ...(studyHubProfile || {}), name: updatedName, email: user.email || "", photo: studyHubProfile?.photo || "" };
@@ -11717,7 +11794,7 @@ function openStudyHubProfileModal() {
         studyHubSetCloudStatus("Profile name updated", true);
       } catch (error) {
         console.error("StudyHub profile name update failed:", error);
-        errorBox.textContent = error.message || "Name update nahi ho paya. Dobara try karo.";
+        errorBox.textContent = error.message || "The name could not be updated. Please try again.";
       } finally { saveButton.disabled = false; }
     });
     return;
@@ -11793,32 +11870,32 @@ function openStudyHubProfileModal() {
       errorBox.style.color = "#dc2626";
 
       if (!studyHubFirebaseAuth) {
-        errorBox.textContent = "Firebase Authentication connect nahi ho paya. Internet connection check karo.";
+        errorBox.textContent = "Firebase Authentication could not connect. Check your internet connection.";
         return;
       }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        errorBox.textContent = "Password reset ke liye pehle apna registered email address enter karo.";
+        errorBox.textContent = "Enter your registered email address to reset your password.";
         emailInput?.focus();
         return;
       }
 
       forgotBtn.disabled = true;
       errorBox.style.color = "var(--muted, #64748b)";
-      errorBox.textContent = "Password reset link bheja ja raha hai…";
+      errorBox.textContent = "Sending the password reset link…";
       try {
         await studyHubFirebaseAuth.sendPasswordResetEmail(email);
         errorBox.style.color = "#16a34a";
-        errorBox.textContent = `Password reset link ${email} par bhej diya gaya hai! Apna inbox (ya Spam folder) check karo.`;
+        errorBox.textContent = `The password reset link has been sent to ${email}. Check your inbox or spam folder.`;
       } catch (error) {
         console.error("StudyHub password reset error:", error);
         const resetMessages = {
-          "auth/user-not-found": "Is email address se koi account register nahi hai.",
-          "auth/invalid-email": "Valid email address enter karo.",
-          "auth/too-many-requests": "Bahut zyada attempts ho gaye. Thodi der baad dobara try karo.",
-          "auth/network-request-failed": "Network error. Internet connection check karo."
+          "auth/user-not-found": "No account is registered with this email address.",
+          "auth/invalid-email": "Enter a valid email address.",
+          "auth/too-many-requests": "There have been too many attempts. Please try again later.",
+          "auth/network-request-failed": "Network error. Check your internet connection."
         };
         errorBox.style.color = "#dc2626";
-        errorBox.textContent = resetMessages[error.code] || error.message || "Reset email nahi bhej paye. Dobara try karo.";
+        errorBox.textContent = resetMessages[error.code] || error.message || "The reset email could not be sent. Please try again.";
       } finally {
         forgotBtn.disabled = false;
       }
@@ -11905,6 +11982,12 @@ if (studyHubFirebaseAuth) {
     if (!user) {
       if (studyHubCloudUnsubscribe) studyHubCloudUnsubscribe();
       studyHubCloudUnsubscribe = null;
+      studyHubCloudReadyForWrites = false;
+      if (typeof window.studyHubStopNotesCloudSync === "function") window.studyHubStopNotesCloudSync();
+      // A signed-out browser must never keep the previous account's dashboard cache visible.
+      if (localStorage.getItem("studyhub_sync_owner_uid_v1") && typeof window.studyHubClearLocalUserData === "function") {
+        await window.studyHubClearLocalUserData({ clearNotes: true });
+      }
       studyHubSignedIn = false;
       studyHubActiveEmail = "";
       studyHubProfile = null;
@@ -11914,6 +11997,11 @@ if (studyHubFirebaseAuth) {
       return;
     }
     try {
+      const lastOwnerUid = localStorage.getItem("studyhub_sync_owner_uid_v1") || "";
+      if (lastOwnerUid && lastOwnerUid !== user.uid && typeof window.studyHubClearLocalUserData === "function") {
+        await window.studyHubClearLocalUserData({ preserveOwner: true, clearNotes: true });
+      }
+      try { localStorage.setItem("studyhub_sync_owner_uid_v1", user.uid); } catch (_) {}
       let profileData = {};
       if (studyHubFirestore) {
         try {
@@ -11936,6 +12024,7 @@ if (studyHubFirebaseAuth) {
       try { sessionStorage.setItem(STUDYHUB_SESSION_KEY, user.email || ""); } catch (_) {}
       renderStudyHubProfileControl();
       if (studyHubFirestore) studyHubStartCloudSync(user);
+      if (typeof window.studyHubStartNotesCloudSync === "function") window.studyHubStartNotesCloudSync(user);
     } catch (error) {
       console.error("StudyHub profile load failed:", error);
       // Authentication remains valid even if optional profile/cloud data cannot load.
@@ -11946,6 +12035,7 @@ if (studyHubFirebaseAuth) {
       try { sessionStorage.setItem(STUDYHUB_SESSION_KEY, user.email || ""); } catch (_) {}
       renderStudyHubProfileControl();
       studyHubSetCloudStatus("Signed in — cloud sync unavailable", false);
+      if (typeof window.studyHubStartNotesCloudSync === "function") window.studyHubStartNotesCloudSync(user);
     }
   });
 }
@@ -11957,7 +12047,7 @@ setupStudyHubProfileControl();
 // INITIAL PAGE
 // =====================================
 
-let savedTheme = "purple";
+let savedTheme = "midnight";
 try {
     const storedTheme = localStorage.getItem("studyhub_theme_v1");
     if (storedTheme && themes.includes(storedTheme)) savedTheme = storedTheme;
@@ -12010,24 +12100,24 @@ renderStudyHubProfileControl = function () {
 
 // ---------- FIX: RELIABLE SCREEN WAKE LOCK ----------
 // Screen Wake Lock needs a secure context (HTTPS or localhost) and a visible tab.
-let studyHubWakeLockStatusMessage = "Timer start karne par screen awake rakhne ki request hogi.";
+let studyHubWakeLockStatusMessage = "The screen will be kept awake while the timer is running.";
 
 function updateStudyHubWakeStatus() {
     const status = document.getElementById("studyHubWakeLockStatus");
     if (!status) return;
 
     if (!studyTimerState?.isRunning) {
-        studyHubWakeLockStatusMessage = "Timer start karne par screen awake rakhne ki request hogi.";
+        studyHubWakeLockStatusMessage = "The screen will be kept awake while the timer is running.";
     } else if (!window.isSecureContext) {
-        studyHubWakeLockStatusMessage = "Screen lock rokne ke liye app ko HTTPS ya isi computer par localhost se kholo.";
+        studyHubWakeLockStatusMessage = "Open the app over HTTPS or localhost to use the screen wake-lock feature.";
     } else if (!navigator.wakeLock?.request) {
-        studyHubWakeLockStatusMessage = "Is browser mein Screen Wake Lock supported nahi hai. Browser update karo.";
+        studyHubWakeLockStatusMessage = "Screen Wake Lock is not supported in this browser. Update your browser.";
     } else if (document.visibilityState !== "visible") {
-        studyHubWakeLockStatusMessage = "Timer background mein chal raha hai. Tab par wapas aate hi screen awake request hogi.";
+        studyHubWakeLockStatusMessage = "The timer is running in the background. The screen wake-lock request will resume when you return to this tab.";
     } else if (studyHubScreenWakeLock && !studyHubScreenWakeLock.released) {
         studyHubWakeLockStatusMessage = "";
     } else {
-        studyHubWakeLockStatusMessage = "Screen awake permission request ho rahi hai…";
+        studyHubWakeLockStatusMessage = "Requesting permission to keep the screen awake…";
     }
     status.textContent = studyHubWakeLockStatusMessage;
 };
@@ -12131,17 +12221,17 @@ async function requestStudyHubOpenTDB(url) {
     const response = await fetch(url, { method: "GET", headers: { Accept: "application/json" } });
     let data;
     try { data = await response.json(); }
-    catch (_) { throw new Error("Quiz API ka response samajh nahi aaya."); }
-    if (!response.ok) throw new Error(`Quiz API error (${response.status}). Thodi der baad try karo.`);
+    catch (_) { throw new Error("The quiz API returned an unreadable response."); }
+    if (!response.ok) throw new Error(`Quiz API error (${response.status}). Please try again later.`);
     if (typeof data.response_code === "number" && data.response_code !== 0) {
         const messages = {
-            1: "Is category/difficulty mein abhi questions available nahi hain. Category badal kar try karo.",
-            2: "Quiz filter invalid hai. Dobara try karo.",
-            3: "Quiz session token issue hua. Dobara try karo.",
-            4: "Is session ke questions khatam ho gaye. Dobara try karo.",
-            5: "Quiz server busy hai. 5 seconds ruk kar dobara try karo."
+            1: "No questions are currently available for this category and difficulty. Try a different category.",
+            2: "The quiz filter is invalid. Please try again.",
+            3: "The quiz session token could not be created. Please try again.",
+            4: "There are no questions left in this session. Please try again.",
+            5: "The quiz server is busy. Wait five seconds and try again."
         };
-        throw new Error(messages[data.response_code] || "Quiz questions load nahi hue.");
+        throw new Error(messages[data.response_code] || "Quiz questions could not be loaded.");
     }
     return data;
 }
@@ -12155,7 +12245,7 @@ async function loadStudyHubOpenTDBCategories() {
             studyHubOpenTDBCategories = Array.isArray(data.trivia_categories) ? data.trivia_categories : [];
             studyHubOpenTDBError = "";
         } catch (error) {
-            studyHubOpenTDBError = error.message || "Quiz categories load nahi hui.";
+            studyHubOpenTDBError = error.message || "Quiz categories could not be loaded.";
             console.warn("Open Trivia categories error:", error);
         } finally {
             studyHubOpenTDBCategoriesPromise = null;
@@ -12179,7 +12269,7 @@ renderQuizIntro = function () {
         <div class="panel">
             <span class="badge">LIVE ONLINE QUIZ</span>
             <h3 class="panel-title" style="margin-top:14px">Practice with Online Questions</h3>
-            <p class="panel-description">Questions aur options Open Trivia Database se internet par load honge. Category, difficulty aur question count select karo.</p>
+            <p class="panel-description">Questions and answer options will load online from the Open Trivia Database. Select a category, difficulty, and question count.</p>
             <div class="studyhub-form-grid">
                 <label>Category
                     <select id="quizCategory" class="task-filter-select">
@@ -12206,7 +12296,7 @@ renderQuizIntro = function () {
             <div class="topic-actions" style="margin-top:14px">
                 <button class="primary-btn" type="button" data-quiz-action="start">Load Online Quiz</button>
             </div>
-            <p class="quiz-feedback" id="studyHubOnlineQuizMessage" role="status">${escapeHTML(studyHubOpenTDBError || (studyHubOpenTDBCategories.length ? "Categories ready. Start quiz jab chaaho." : "Online categories load ho rahi hain…"))}</p>
+            <p class="quiz-feedback" id="studyHubOnlineQuizMessage" role="status">${escapeHTML(studyHubOpenTDBError || (studyHubOpenTDBCategories.length ? "Categories are ready. Start the quiz whenever you are ready." : "Loading online categories…"))}</p>
             <small class="studyhub-api-credit">Question source: Open Trivia Database · Internet required · Max 20 questions per round.</small>
         </div>
         <div class="stats-grid" style="margin-top:16px">
@@ -12218,7 +12308,7 @@ renderQuizIntro = function () {
             <h3 class="panel-title">Recent Quiz Attempts</h3>
             ${attempts ? quizAttempts.slice(0, 5).map(item => `
                 <div class="list-item"><div class="item-info"><strong>${escapeHTML(item.category)}</strong><small>${escapeHTML(new Date(item.date).toLocaleString("en-IN"))}</small></div><span class="badge">${item.score}/${item.total} · ${item.percent}%</span></div>
-            `).join("") : `<p class="empty-state">Abhi koi quiz attempt nahi hua.</p>`}
+            `).join("") : `<p class="empty-state">No quiz attempts yet.</p>`}
         </div>
     `;
 };
@@ -12248,14 +12338,14 @@ startStudyHubQuiz = async function () {
     };
     studyHubOpenTDBLastSettings = settings;
     const root = document.getElementById("quizWorkspace");
-    if (root) root.innerHTML = `<div class="panel"><h3 class="panel-title">Loading online questions…</h3><p class="page-subtitle">Internet se questions aur options aa rahe hain. Thoda wait karo.</p></div>`;
+    if (root) root.innerHTML = `<div class="panel"><h3 class="panel-title">Loading online questions…</h3><p class="page-subtitle">Questions and answer options are loading. Please wait.</p></div>`;
 
     try {
         const params = new URLSearchParams({ amount: String(settings.amount), type: "multiple", encode: "url3986" });
         if (settings.categoryId) params.set("category", settings.categoryId);
         if (settings.difficulty !== "any") params.set("difficulty", settings.difficulty);
         const data = await requestStudyHubOpenTDB(`https://opentdb.com/api.php?${params.toString()}`);
-        if (!Array.isArray(data.results) || !data.results.length) throw new Error("Is filter mein questions nahi mile. Category ya difficulty badal kar try karo.");
+        if (!Array.isArray(data.results) || !data.results.length) throw new Error("No questions were found for these filters. Try another category or difficulty.");
 
         const questions = data.results.map(item => {
             const correct = decodeStudyHubOpenTDB(item.correct_answer);
@@ -12273,7 +12363,7 @@ startStudyHubQuiz = async function () {
             };
         }).filter(item => item.options.length === 4 && item.answer >= 0);
 
-        if (!questions.length) throw new Error("Online questions ka format valid nahi tha. Dobara try karo.");
+        if (!questions.length) throw new Error("The online questions had an invalid format. Please try again.");
         quizState = {
             started: true,
             category: settings.categoryName || "Mixed Category",
@@ -12287,7 +12377,7 @@ startStudyHubQuiz = async function () {
         if (root) root.innerHTML = renderQuizSession();
     } catch (error) {
         console.warn("Online quiz load error:", error);
-        studyHubOpenTDBError = error.message || "Online quiz load nahi hua.";
+        studyHubOpenTDBError = error.message || "The online quiz could not be loaded.";
         quizState.started = false;
         quizState.completed = false;
         if (root) root.innerHTML = renderQuizIntro();
@@ -12334,13 +12424,13 @@ function renderProjectsPage() {
             <div class="stat-card"><p>Completed</p><h2>${studyHubProjects.filter(item => item.status === "Completed").length}</h2></div>
         </div>
         <div class="panel" id="studyHubProjectManager">
-            <div class="calendar-heading-row"><div><h3 class="panel-title">Project Manager</h3><p class="panel-description">Apne portfolio aur practice projects track karo.</p></div><span class="badge">${studyHubProjects.length} Projects</span></div>
+            <div class="calendar-heading-row"><div><h3 class="panel-title">Project Manager</h3><p class="panel-description">Track your portfolio and practice projects.</p></div><span class="badge">${studyHubProjects.length} Projects</span></div>
             <form id="studyHubProjectForm" class="studyhub-manager-form">
                 <input type="hidden" name="projectId" id="studyHubProjectId" value="">
-                <label>Project name<input class="task-filter-input" name="title" id="studyHubProjectTitle" maxlength="100" required placeholder="e.g. WorkPilot AI"></label>
-                <label>Description<textarea class="task-filter-input" name="description" id="studyHubProjectDescription" rows="3" maxlength="500" placeholder="Project ka purpose aur features"></textarea></label>
+                <label>Project name<input class="task-filter-input" name="title" id="studyHubProjectTitle" maxlength="100" required placeholder="Enter project name"></label>
+                <label>Description<textarea class="task-filter-input" name="description" id="studyHubProjectDescription" rows="3" maxlength="500" placeholder="Describe the project and its features"></textarea></label>
                 <div class="studyhub-form-grid">
-                    <label>Tech stack<input class="task-filter-input" name="stack" id="studyHubProjectStack" maxlength="160" placeholder="HTML, CSS, JavaScript"></label>
+                    <label>Tech stack<input class="task-filter-input" name="stack" id="studyHubProjectStack" maxlength="160" placeholder="Enter technologies or tools"></label>
                     <label>Status<select class="task-filter-select" name="status" id="studyHubProjectStatus"><option>Planning</option><option>In Progress</option><option>On Hold</option><option>Completed</option></select></label>
                 </div>
                 <div class="studyhub-form-grid">
@@ -12350,7 +12440,7 @@ function renderProjectsPage() {
                 <div class="topic-actions"><button class="primary-btn" type="submit" id="studyHubProjectSubmit">Add Project</button><button class="action-btn" type="button" id="studyHubProjectCancel" hidden>Cancel Edit</button></div>
             </form>
         </div>
-        <div class="studyhub-project-grid">${projects || `<div class="empty-syllabus"><h3>No Projects Yet</h3><p>Upar form se apna pehla project add karo.</p></div>`}</div>
+        <div class="studyhub-project-grid">${projects || `<div class="empty-syllabus"><h3>No Projects Yet</h3><p>Use the form above to add your first project.</p></div>`}</div>
     `;
 }
 
@@ -12690,17 +12780,31 @@ renderStudyHubProfileControl();
                 try { const user = studyHubFirebaseAuth?.currentUser; if (user && studyHubFirestore) await studyHubFirestore.collection("users").doc(user.uid).set({ photoData: "", updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); } catch (error) { console.error("Photo removal failed:", error); }
                 renderStudyHubProfileControl();
             } else if (action === "logout") {
-                const confirmed = window.confirm("Are you sure you want to log out of StudyHub? Your saved profile will remain in this browser.");
+                const confirmed = window.confirm("Are you sure you want to log out of StudyHub? Your account data will be saved online and cleared from this browser.");
                 if (!confirmed) {
                     studyHubProfileMenuOpen = false;
                     renderStudyHubProfileControl();
                     return;
                 }
-                try { await studyHubFirebaseAuth?.signOut(); } catch (error) { console.error("Firebase logout failed:", error); }
-                studyHubSignedIn = false;
-                try { sessionStorage.removeItem(STUDYHUB_SESSION_KEY); } catch (_) {}
-                studyHubActiveEmail = "";
-                renderStudyHubProfileControl();
+                try {
+                    if (studyHubFirestore && !studyHubCloudReadyForWrites) throw new Error("Account data is still syncing. Please try logging out again in a moment.");
+                    clearTimeout(window.__studyHubCloudSaveTimer);
+                    await studyHubPushCloudData();
+                    if (typeof window.studyHubPushNotesCloud === "function") await window.studyHubPushNotesCloud();
+                    if (studyHubCloudUnsubscribe) studyHubCloudUnsubscribe();
+                    studyHubCloudUnsubscribe = null;
+                    if (typeof window.studyHubStopNotesCloudSync === "function") window.studyHubStopNotesCloudSync();
+                    await studyHubFirebaseAuth?.signOut();
+                    await window.studyHubClearLocalUserData?.({ clearNotes: true });
+                    studyHubSignedIn = false;
+                    try { sessionStorage.removeItem(STUDYHUB_SESSION_KEY); } catch (_) {}
+                    studyHubActiveEmail = "";
+                    studyHubProfile = null;
+                    window.location.reload();
+                } catch (error) {
+                    console.error("StudyHub logout failed:", error);
+                    alert("Logout could not be completed. Your data has not been cleared. Please try again.");
+                }
             }
         }, true);
     }
@@ -13068,7 +13172,7 @@ renderStudyHubProfileControl();
             const progressPercent = Math.min(100, (recordedSeconds / DAILY_STUDY_GOAL_SECONDS) * 100);
             const barHeight = recordedSeconds > 0 ? Math.max(2, progressPercent) : 2;
             const timeLabel = formatStudyDuration(recordedSeconds);
-            const roundedPercent = Math.round(progressPercent);
+            const roundedPercent = Math.floor(progressPercent);
             return `
                 <div class="chart-column dashboard-weekly-column"
                     title="${escapeHTML(day.label)}: ${escapeHTML(timeLabel)} of 16h goal (${roundedPercent}%)">
@@ -13148,13 +13252,14 @@ renderStudyHubProfileControl();
 // =====================================
 (function () {
     const STORAGE_KEY = "studyhub_daily_study_goal_hours_v1";
-    const DEFAULT_GOAL_HOURS = 16;
+    const DEFAULT_GOAL_HOURS = 0;
 
     function getDailyStudyGoalHours() {
         let value = DEFAULT_GOAL_HOURS;
         try {
-            const saved = Number(localStorage.getItem(STORAGE_KEY));
-            if (Number.isFinite(saved) && saved >= 1 && saved <= 24) value = saved;
+            const raw = localStorage.getItem(STORAGE_KEY);
+            const saved = raw === null || raw.trim() === "" ? 0 : Number(raw);
+            if (Number.isInteger(saved) && saved >= 1 && saved <= 24) value = saved;
         } catch (error) {
             console.warn("Could not read daily study goal setting:", error);
         }
@@ -13178,7 +13283,7 @@ renderStudyHubProfileControl();
     // Keep the Settings page structure intact and add one focused setting row.
     if (typeof pages !== "undefined" && pages.settings && typeof pages.settings.html === "string") {
         const anchor = `                <div class="setting-row">\n\n                    <div>\n                        <h3>Dashboard Information</h3>`;
-        const settingMarkup = `                <div class="setting-row" id="dailyStudyGoalSettingRow">\n                    <div>\n                        <h3>Daily Study Progress Target</h3>\n                        <p>Set the daily target used by the Dashboard weekly progress bars (1–24 hours).</p>\n                    </div>\n                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">\n                        <label for="dailyStudyGoalHours" style="font-size:13px;opacity:.8">Hours/day</label>\n                        <input id="dailyStudyGoalHours" type="number" min="1" max="24" step="1" value="${getDailyStudyGoalHours()}" inputmode="numeric" style="width:88px;min-height:40px;padding:8px 10px;border-radius:9px;border:1px solid var(--border-color,rgba(255,255,255,.18));background:var(--card-bg,var(--panel-bg,transparent));color:var(--text-color,inherit);font:inherit">\n                        <button type="button" id="saveDailyStudyGoal" class="btn btn-primary" style="min-height:40px;padding:8px 14px">Save Target</button>\n                    </div>\n                    <p id="dailyStudyGoalFeedback" role="status" aria-live="polite" style="flex-basis:100%;margin:4px 0 0;font-size:12px;opacity:.8"></p>\n                </div>\n\n`;
+        const settingMarkup = `                <div class="setting-row" id="dailyStudyGoalSettingRow">\n                    <div>\n                        <h3>Daily Study Progress Target</h3>\n                        <p>Set your own daily study target. No target is selected by default (1–24 hours).</p>\n                    </div>\n                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">\n                        <label for="dailyStudyGoalHours" style="font-size:13px;opacity:.8">Hours/day</label>\n                        <input id="dailyStudyGoalHours" type="number" min="1" max="24" step="1" value="${getDailyStudyGoalHours() || ""}" placeholder="Not set" inputmode="numeric" style="width:88px;min-height:40px;padding:8px 10px;border-radius:9px;border:1px solid var(--border-color,rgba(255,255,255,.18));background:var(--card-bg,var(--panel-bg,transparent));color:var(--text-color,inherit);font:inherit">\n                        <button type="button" id="saveDailyStudyGoal" class="btn btn-primary" style="min-height:40px;padding:8px 14px">Save Target</button>\n                    </div>\n                    <p id="dailyStudyGoalFeedback" role="status" aria-live="polite" style="flex-basis:100%;margin:4px 0 0;font-size:12px;opacity:.8"></p>\n                </div>\n\n`;
         if (!pages.settings.html.includes('id="dailyStudyGoalSettingRow"')) {
             if (pages.settings.html.includes(anchor)) {
                 pages.settings.html = pages.settings.html.replace(anchor, settingMarkup + anchor);
@@ -13192,15 +13297,16 @@ renderStudyHubProfileControl();
     if (typeof renderDashboardStudyChart === "function") {
         const originalChartRenderer = renderDashboardStudyChart;
         renderDashboardStudyChart = function () {
-            const goalSeconds = getDailyStudyGoalHours() * 3600;
+            const goalHours = getDailyStudyGoalHours();
+            const goalSeconds = goalHours * 3600;
             const days = getStudyHubRecentStudyDays(7);
             return days.map(day => {
                 const recordedSeconds = Math.max(0, Number(day.seconds) || 0);
-                const progressPercent = Math.min(100, (recordedSeconds / goalSeconds) * 100);
+                const progressPercent = goalSeconds > 0 ? Math.min(100, (recordedSeconds / goalSeconds) * 100) : 0;
                 const barHeight = recordedSeconds > 0 ? Math.max(2, progressPercent) : 2;
                 const timeLabel = formatStudyDuration(recordedSeconds);
                 const roundedPercent = Math.round(progressPercent);
-                const goalLabel = `${getDailyStudyGoalHours()}h`;
+                const goalLabel = goalHours > 0 ? `${goalHours}h` : "goal not set";
                 return `
                     <div class="chart-column dashboard-weekly-column"
                         title="${escapeHTML(day.label)}: ${escapeHTML(timeLabel)} of ${goalLabel} goal (${roundedPercent}%)">
@@ -13210,7 +13316,7 @@ renderStudyHubProfileControl();
                         </small>
                         <div class="chart-bar" style="height:${barHeight}%;max-height:100%"></div>
                         <small>${escapeHTML(day.label)}</small>
-                        <small style="font-size:10px;opacity:.72;font-variant-numeric:tabular-nums">${roundedPercent}%</small>
+                        <small style="font-size:10px;opacity:.72;font-variant-numeric:tabular-nums">${goalHours > 0 ? `${roundedPercent}%` : "—"}</small>
                     </div>
                 `;
             }).join("");
@@ -13225,7 +13331,7 @@ renderStudyHubProfileControl();
         const dashboardRenderer = function () {
             let html = originalDashboardRenderer.apply(this, arguments);
             const goal = getDailyStudyGoalHours();
-            html = html.replace(/Daily goal: 16h/g, `Daily goal: ${goal}h`);
+            html = html.replace(/Daily goal: 16h/g, goal ? `Daily goal: ${goal}h` : "Daily goal: not set");
             return html;
         };
         dashboardRenderer.__editableGoalWrapped = true;
@@ -13239,7 +13345,7 @@ renderStudyHubProfileControl();
                 chart.innerHTML = renderDashboardStudyChart();
             }
             const summary = document.querySelector(".dashboard-weekly-summary span");
-            if (summary) summary.textContent = `Total this week · Daily goal: ${getDailyStudyGoalHours()}h`;
+            if (summary) summary.textContent = getDailyStudyGoalHours() ? `Total this week · Daily goal: ${getDailyStudyGoalHours()}h` : "Total this week · Daily goal: not set";
         }
     }
 
@@ -13250,22 +13356,26 @@ renderStudyHubProfileControl();
             if (!saveButton) return;
             const input = document.getElementById("dailyStudyGoalHours");
             const feedback = document.getElementById("dailyStudyGoalFeedback");
-            const value = Number(input && input.value);
-            if (!Number.isInteger(value) || value < 1 || value > 24) {
-                if (feedback) feedback.textContent = "Please enter a whole number from 1 to 24.";
+            const rawValue = String(input?.value ?? "").trim();
+            const value = rawValue === "" ? 0 : Number(rawValue);
+            if (rawValue !== "" && (!Number.isInteger(value) || value < 1 || value > 24)) {
+                if (feedback) feedback.textContent = "Enter a whole number from 1 to 24, or leave it blank.";
                 if (input) input.focus();
                 return;
             }
-            if (!saveDailyStudyGoalHours(value)) {
+            try {
+                if (value === 0) localStorage.removeItem(STORAGE_KEY);
+                else if (!saveDailyStudyGoalHours(value)) throw new Error("Save failed");
+            } catch (error) {
                 if (feedback) feedback.textContent = "Could not save. Please check browser storage settings.";
                 return;
             }
-            if (feedback) feedback.textContent = `Daily progress target saved: ${value} hours.`;
+            if (feedback) feedback.textContent = value ? `Daily progress target saved: ${value} hours.` : "Daily goal cleared.";
             // Keep the Settings template in sync so reopening the page shows the saved value.
             if (typeof pages !== "undefined" && pages.settings) {
                 pages.settings.html = pages.settings.html.replace(
                     /(<input id="dailyStudyGoalHours"[^>]*value=")[^"]*(")/,
-                    `$1${value}$2`
+                    `$1${value || ""}$2`
                 );
             }
             refreshGoalChart();
@@ -13285,6 +13395,22 @@ renderStudyHubProfileControl();
 
 // Live News section removed as requested.
 
+
+
+
+// Account data reset controls are intentionally separate from the appearance reset.
+if (typeof pages !== "undefined" && pages.settings && !pages.settings.html.includes("studyHubClearAllDashboardData")) {
+  pages.settings.html += `
+    <div class="panel studyhub-clear-all-panel" style="margin-top:18px;border:1px solid rgba(239,68,68,.35)">
+      <div class="setting-row" style="align-items:center;gap:16px;flex-wrap:wrap">
+        <div style="flex:1;min-width:220px">
+          <h3 class="panel-title" style="margin:0 0 6px">Clear All Settings and Dashboard</h3>
+          <p class="panel-description" style="margin:0">Permanently remove your saved syllabus, topics, tasks, study history, notes, resources, quiz history, and custom settings from this account.</p>
+        </div>
+        <button type="button" id="studyHubClearAllDashboardData" class="action-btn delete-btn">Clear All Settings and Dashboard</button>
+      </div>
+    </div>`;
+}
 
 // =====================================
 // SYLLABUS TOPIC LIST: HIDDEN SCROLL + LONG-NAME MARQUEE
@@ -13331,3 +13457,845 @@ renderStudyHubProfileControl();
 // Old browser-local profile/session values are intentionally not treated as login.
 try { sessionStorage.removeItem(STUDYHUB_SESSION_KEY); } catch (_) {}
 studyHubSignedIn = Boolean(studyHubFirebaseAuth && studyHubFirebaseAuth.currentUser);
+
+
+// =====================================
+// FINAL CLEAN-START + DAILY GOAL ENFORCEMENT
+// =====================================
+(function studyHubFinalCleanStartAndDailyGoal() {
+    const goalHours = () => {
+        const value = Number(window.getStudyHubDailyStudyGoalHours?.() || 0);
+        return Number.isInteger(value) && value >= 1 && value <= 24 ? value : 0;
+    };
+    const goalSeconds = () => goalHours() * 3600;
+
+    // Dashboard: show actual daily goal completion, not a preset/demo value.
+    if (typeof renderDashboardPage === "function" && !renderDashboardPage.__dailyGoalCardAdded) {
+        const previousDashboardRenderer = renderDashboardPage;
+        const dashboardWithDailyGoal = function () {
+            let html = previousDashboardRenderer.apply(this, arguments);
+            const goal = goalHours();
+            const studied = Math.max(0, Number(studyTimerState?.todaySeconds) || 0);
+            const percent = goal ? Math.min(100, Math.floor((studied / (goal * 3600)) * 100)) : 0;
+            const remaining = goal ? Math.max(0, goal * 3600 - studied) : 0;
+            const card = `
+                <section class="panel studyhub-daily-goal-panel" id="studyhubDailyGoalPanel" style="margin:0 0 18px">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                        <div><h3 class="panel-title" style="margin:0 0 5px">Daily Study Goal</h3>
+                        <p class="panel-description" style="margin:0">${goal ? `${escapeHTML(formatStudyDuration(studied))} studied · ${escapeHTML(formatStudyDuration(remaining))} remaining of ${goal}h` : "Set your daily target in Settings to track your percentage."}</p></div>
+                        <strong id="dashboardDailyGoalPercent" style="font-size:28px;font-variant-numeric:tabular-nums">${goal ? `${percent}%` : "—"}</strong>
+                    </div>
+                    <div role="progressbar" aria-label="Daily study goal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${goal ? percent : 0}" style="height:10px;border-radius:999px;background:var(--border-color,rgba(255,255,255,.14));overflow:hidden;margin-top:14px">
+                        <div id="dashboardDailyGoalFill" style="height:100%;width:${goal ? percent : 0}%;border-radius:inherit;background:var(--accent,var(--primary,#8b5cf6));transition:width .25s ease"></div>
+                    </div>
+                    <small id="dashboardDailyGoalStatus" style="display:block;margin-top:8px;opacity:.75">${goal ? (percent >= 100 ? "Daily goal completed! Timer will stop automatically." : "Timer automatically stops when this goal is reached.") : "No daily goal selected."}</small>
+                </section>`;
+            return html.replace('<div class="stats-grid">', card + '<div class="stats-grid">');
+        };
+        dashboardWithDailyGoal.__dailyGoalCardAdded = true;
+        renderDashboardPage = dashboardWithDailyGoal;
+    }
+
+    // Update the dashboard goal card live while the timer is running.
+    function refreshGoalCard() {
+        if (typeof currentPage === "undefined" || currentPage !== "dashboard") return;
+        const goal = goalHours();
+        const studied = Math.max(0, Number(studyTimerState?.todaySeconds) || 0);
+        const percent = goal ? Math.min(100, Math.floor((studied / (goal * 3600)) * 100)) : 0;
+        const percentEl = document.getElementById("dashboardDailyGoalPercent");
+        const fill = document.getElementById("dashboardDailyGoalFill");
+        const panel = document.getElementById("studyhubDailyGoalPanel");
+        const status = document.getElementById("dashboardDailyGoalStatus");
+        if (!panel) return;
+        if (percentEl) percentEl.textContent = goal ? `${percent}%` : "—";
+        if (fill) fill.style.width = `${percent}%`;
+        const bar = panel.querySelector('[role="progressbar"]');
+        if (bar) bar.setAttribute("aria-valuenow", String(percent));
+        if (status) status.textContent = goal ? (percent >= 100 ? "Daily goal completed! Timer stopped automatically." : "Timer automatically stops when this goal is reached.") : "No daily goal selected.";
+        const description = panel.querySelector(".panel-description");
+        if (description) description.textContent = goal
+            ? `${formatStudyDuration(studied)} studied · ${formatStudyDuration(Math.max(0, goal * 3600 - studied))} remaining of ${goal}h`
+            : "Set your daily target in Settings to track your percentage.";
+    }
+
+    // The final timer tick wrapper runs after all existing accounting code.
+    // Once the user-selected daily target is reached, stop the active study timer.
+    if (typeof tickStudyTimer === "function" && !tickStudyTimer.__dailyGoalStopGuard) {
+        const previousTick = tickStudyTimer;
+        const tickWithDailyGoalStop = function () {
+            const result = previousTick.apply(this, arguments);
+            const goal = goalSeconds();
+            if (goal > 0 && studyTimerState?.isRunning && isStudyFocusMode() &&
+                (Number(studyTimerState.todaySeconds) || 0) >= goal) {
+                if (studyTimerState.mode === "stopwatch") {
+                    studyTimerState.stopwatchElapsed = getStopwatchSeconds();
+                    studyTimerState.stopwatchStartedAt = null;
+                } else {
+                    const end = Number(studyTimerState.endsAt);
+                    if (Number.isFinite(end) && end > 0) {
+                        studyTimerState.remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+                    }
+                    studyTimerState.endsAt = null;
+                }
+                studyTimerState.isRunning = false;
+                studyTimerState.lastTickAt = null;
+                studyTimerState.statusMessage = "Daily study goal completed. Timer stopped automatically.";
+                stopStudyTimerTicker();
+                saveStudyTimerState();
+                updateTimerDisplay();
+            }
+            refreshGoalCard();
+            return result;
+        };
+        tickWithDailyGoalStop.__dailyGoalStopGuard = true;
+        tickStudyTimer = tickWithDailyGoalStop;
+    }
+
+    // Do not allow starting another focus session after today's target is complete.
+    if (typeof startStudyTimer === "function" && !startStudyTimer.__dailyGoalStartGuard) {
+        const previousStart = startStudyTimer;
+        const startWithDailyGoalGuard = function () {
+            const goal = goalSeconds();
+            if (goal > 0 && isStudyFocusMode() &&
+                (Number(studyTimerState?.todaySeconds) || 0) >= goal) {
+                studyTimerState.isRunning = false;
+                studyTimerState.statusMessage = "Daily study goal already completed for today.";
+                saveStudyTimerState();
+                updateTimerDisplay();
+                return;
+            }
+            return previousStart.apply(this, arguments);
+        };
+        startWithDailyGoalGuard.__dailyGoalStartGuard = true;
+        startStudyTimer = startWithDailyGoalGuard;
+    }
+
+    if (typeof pageContent !== "undefined" && !pageContent.__dailyGoalLiveRefreshBound) {
+        pageContent.__dailyGoalLiveRefreshBound = true;
+        pageContent.addEventListener("click", event => {
+            if (event.target.closest("#saveDailyStudyGoal")) {
+                setTimeout(() => {
+                    if (currentPage === "dashboard") renderPage("dashboard");
+                }, 0);
+            }
+        });
+    }
+    if (typeof currentPage !== "undefined" && currentPage === "dashboard") renderPage("dashboard");
+})();
+
+
+// =====================================
+// USER REQUESTED FINAL POLISH
+// Guest sign-in control, resource spacing, and topic-based daily quizzes.
+// =====================================
+(function studyHubRequestedProfileVisibilityFix() {
+    // Remove the static placeholder identity from the original HTML navbar.
+    document.querySelectorAll('.navbar .profile, .topbar .profile, .top-navbar .profile, header .profile').forEach(node => node.remove());
+
+    const priorRenderer = renderStudyHubProfileControl;
+    renderStudyHubProfileControl = function () {
+        priorRenderer.apply(this, arguments);
+        const button = document.getElementById('studyHubProfileButton');
+        const menu = document.getElementById('studyHubProfileMenu');
+        if (!button || !menu) return;
+
+        const isAuthenticated = Boolean(studyHubSignedIn && studyHubProfile && studyHubFirebaseAuth?.currentUser);
+        if (!isAuthenticated) {
+            studyHubProfileMenuOpen = false;
+            button.classList.add('studyhub-sign-in-only');
+            button.innerHTML = '<span class="studyhub-sign-in-label">Sign In</span>';
+            button.setAttribute('aria-label', 'Sign in to StudyHub');
+            button.setAttribute('aria-expanded', 'false');
+            menu.innerHTML = '';
+            menu.hidden = true;
+            return;
+        }
+
+        button.classList.remove('studyhub-sign-in-only');
+        button.setAttribute('aria-label', 'Open profile menu');
+        button.setAttribute('aria-expanded', String(Boolean(studyHubProfileMenuOpen)));
+        menu.hidden = !studyHubProfileMenuOpen;
+    };
+
+    // A guest's Sign In control opens authentication directly, without displaying a guest profile/menu.
+    document.addEventListener('click', event => {
+        const trigger = event.target.closest?.('#studyHubProfileButton');
+        if (!trigger || (studyHubSignedIn && studyHubProfile && studyHubFirebaseAuth?.currentUser)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        studyHubProfileMenuOpen = false;
+        openStudyHubProfileModal();
+    }, true);
+
+    if (!document.getElementById('studyHubGuestSignInOnlyStyles')) {
+        const style = document.createElement('style');
+        style.id = 'studyHubGuestSignInOnlyStyles';
+        style.textContent = `
+            #studyHubProfileButton.studyhub-sign-in-only {
+                min-width: 88px !important;
+                min-height: 38px !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                padding: 0 14px !important;
+                border-radius: 10px !important;
+                font-weight: 700 !important;
+            }
+            #studyHubProfileButton .studyhub-sign-in-label { display:inline-block; }
+        `;
+        document.head.appendChild(style);
+    }
+
+    // Apply the correct initial state immediately; Firebase's auth-state listener refreshes it after login.
+    renderStudyHubProfileControl();
+})();
+
+// =====================================
+// DAILY QUIZ FROM THE USER'S SAVED SYLLABUS
+// Topics and subtopics are read dynamically; no sample syllabus is inserted.
+// =====================================
+(function studyHubDailySyllabusQuiz() {
+    const getTopicPool = () => {
+        const pool = [];
+        (Array.isArray(syllabusData) ? syllabusData : []).forEach(subject => {
+            (Array.isArray(subject.topics) ? subject.topics : []).forEach(topic => {
+                const topicName = String(topic?.name || '').trim();
+                if (topicName) pool.push({
+                    unitId: `${String(subject.id || '')}::${String(topic.id || '')}`,
+                    subjectId: String(subject.id || ''),
+                    subjectName: String(subject.name || 'General'),
+                    topicName,
+                    completed: Boolean(topic.completed)
+                });
+                (Array.isArray(topic.subtopics) ? topic.subtopics : []).forEach(subtopic => {
+                    const subtopicName = String(subtopic?.name || '').trim();
+                    if (subtopicName) pool.push({
+                        unitId: `${String(subject.id || '')}::${String(topic.id || '')}::${String(subtopic.id || '')}`,
+                        subjectId: String(subject.id || ''),
+                        subjectName: String(subject.name || 'General'),
+                        topicName: subtopicName,
+                        parentTopic: topicName,
+                        completed: Boolean(subtopic.completed)
+                    });
+                });
+            });
+        });
+        return pool;
+    };
+
+    const getTodayKey = () => {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    };
+
+    const getTodayTopicSet = (pool, subjectId = 'all') => {
+        const filtered = subjectId === 'all' ? pool : pool.filter(item => item.subjectId === subjectId);
+        if (!filtered.length) return [];
+        const dateNumber = Number(getTodayKey().replace(/-/g, '')) || 0;
+        const start = dateNumber % filtered.length;
+        const rotated = filtered.slice(start).concat(filtered.slice(0, start));
+        return rotated.slice(0, Math.min(10, rotated.length));
+    };
+
+    const shuffleAnswers = (question, correctAnswer, distractors, explanation, topicLabel, subjectName) => {
+        const options = [correctAnswer, ...distractors].slice(0, 4);
+        for (let i = options.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [options[i], options[j]] = [options[j], options[i]];
+        }
+        return {
+            category: subjectName,
+            q: question,
+            options,
+            answer: options.indexOf(correctAnswer),
+            explain: explanation,
+            topicLabel,
+            subjectName
+        };
+    };
+
+    // Built-in fact questions cover common concepts. Unrecognized syllabus topics use
+    // topic-aware understanding and application questions instead of invented facts.
+    const factRules = [
+        { re: /\b(flexbox|flex box)\b/i, q: 'Which CSS layout model is designed primarily for arranging items along one dimension?', a: 'Flexbox', d: ['CSS Grid', 'The box model', 'A media query'], e: 'Flexbox is a one-dimensional layout system for arranging items in a row or column.' },
+        { re: /\b(css grid|grid layout|css grid layout)\b/i, q: 'What is CSS Grid mainly designed to manage?', a: 'Two-dimensional row and column layouts', d: ['Only inline text formatting', 'Only image compression', 'Browser authentication'], e: 'CSS Grid manages layouts across both rows and columns.' },
+        { re: /\b(box model|css box)\b/i, q: 'Which layers are part of the CSS box model?', a: 'Content, padding, border, and margin', d: ['Header, body, footer, and script', 'Rows, columns, and cells', 'State, props, and effects'], e: 'The CSS box model consists of content, padding, border, and margin.' },
+        { re: /\b(dom|document object model)\b/i, q: 'What does the DOM represent in a web page?', a: 'A tree-like object representation of the document', d: ['A database server', 'A CSS color palette', 'A network security certificate'], e: 'The DOM represents the document as objects that scripts can read and modify.' },
+        { re: /\b(event delegation|event bubbling)\b/i, q: 'What makes event delegation useful?', a: 'A parent can handle events from matching child elements', d: ['It disables all child events', 'It replaces HTML forms', 'It stores data permanently'], e: 'Event delegation uses event propagation so a parent can handle events from descendants.' },
+        { re: /\b(promise|promises|async javascript|async\/await|asynchronous javascript)\b/i, q: 'What does a JavaScript Promise represent?', a: 'The eventual result of an asynchronous operation', d: ['A CSS layout rule', 'A permanent browser cookie', 'A synchronous loop counter'], e: 'A Promise represents the future fulfillment or rejection of an asynchronous operation.' },
+        { re: /\b(fetch api|fetch\(\)|http request|rest api|api integration)\b/i, q: 'What is the Fetch API commonly used for?', a: 'Making network requests and handling responses', d: ['Drawing CSS borders', 'Creating database tables locally', 'Changing a file extension'], e: 'Fetch is used to make network requests and process the returned Response.' },
+        { re: /\b(array|arrays)\b/i, q: 'What is a JavaScript array used for?', a: 'Storing an ordered collection of values', d: ['Defining a CSS animation only', 'Creating a web server', 'Declaring an HTML heading'], e: 'An array stores an ordered collection of values and supports indexed access.' },
+        { re: /\b(object|objects)\b/i, q: 'How are values commonly organized in a JavaScript object?', a: 'As properties with key-value pairs', d: ['As CSS grid tracks only', 'As rows in an HTML list only', 'As URL fragments'], e: 'JavaScript objects organize data through named properties and their values.' },
+        { re: /\b(function|functions)\b/i, q: 'What is the main purpose of a function?', a: 'To group reusable instructions that can be called', d: ['To store only image files', 'To define a page color', 'To replace the browser engine'], e: 'Functions package reusable instructions and can accept inputs and return results.' },
+        { re: /\b(loop|loops|for loop|while loop)\b/i, q: 'When is a loop most useful?', a: 'When instructions need to run repeatedly', d: ['When a single static title is required', 'When choosing a domain name', 'When creating a color palette'], e: 'Loops repeat instructions while a condition or iteration rule allows them to continue.' },
+        { re: /\b(react state|usestate|state hook)\b/i, q: 'What is the purpose of React useState?', a: 'To add state to a function component', d: ['To define a server route', 'To style an HTML table', 'To connect a SQL database directly'], e: 'useState returns a state value and a setter that schedules an update.' },
+        { re: /\b(useeffect|effect hook|react effect)\b/i, q: 'When is React useEffect commonly used?', a: 'To synchronize a component with external systems', d: ['To declare CSS variables', 'To create HTML attributes automatically', 'To replace component props'], e: 'useEffect is used for side effects such as subscriptions, timers, and external synchronization.' },
+        { re: /\b(props|react props)\b/i, q: 'What are props in React?', a: 'Inputs passed from a parent component to a child', d: ['Global CSS selectors', 'Database indexes', 'Browser cache entries'], e: 'Props let a parent pass data and callbacks to a child component.' },
+        { re: /\b(node\.js|nodejs|node js)\b/i, q: 'What is Node.js?', a: 'A JavaScript runtime that runs outside the browser', d: ['A CSS framework', 'A document database', 'An HTML validation rule'], e: 'Node.js runs JavaScript using the V8 engine outside the browser.' },
+        { re: /\b(express(\.js)?|express js)\b/i, q: 'What is Express commonly used for in Node.js projects?', a: 'Building web servers and API routes', d: ['Designing CSS animations', 'Editing PDF pages', 'Managing browser bookmarks'], e: 'Express is a web framework for handling HTTP requests, routes, and middleware.' },
+        { re: /\b(mongodb|mongo db)\b/i, q: 'How does MongoDB primarily store records?', a: 'As documents in collections', d: ['As CSS declarations', 'As browser tabs', 'As HTML comments'], e: 'MongoDB is a document database that stores BSON documents in collections.' },
+        { re: /\b(sql|relational database|database normalization)\b/i, q: 'What is SQL primarily used for?', a: 'Querying and managing relational databases', d: ['Styling web pages', 'Rendering images', 'Handling keyboard shortcuts'], e: 'SQL is used to define, query, and manage data in relational databases.' },
+        { re: /\b(git|github|version control)\b/i, q: 'What is the main purpose of version control?', a: 'Tracking changes and coordinating work on files', d: ['Increasing monitor refresh rate', 'Compressing images automatically', 'Replacing database backups'], e: 'Version control records changes so work can be reviewed, compared, and restored.' },
+        { re: /\b(semantic html|semantic elements|html semantics)\b/i, q: 'Why are semantic HTML elements useful?', a: 'They communicate the meaning and structure of content', d: ['They automatically encrypt the website', 'They replace CSS completely', 'They store application passwords'], e: 'Semantic elements improve document structure, accessibility, and meaning.' },
+        { re: /\b(accounting equation|accounting equation)\b/i, q: 'What is the basic accounting equation?', a: 'Assets = Liabilities + Equity', d: ['Assets = Revenue - Expenses', 'Liabilities = Assets + Equity', 'Equity = Assets + Liabilities'], e: 'The accounting equation states that assets equal liabilities plus owner equity.' },
+        { re: /\b(balance sheet|statement of financial position)\b/i, q: 'What does a balance sheet report?', a: 'Assets, liabilities, and equity at a point in time', d: ['Only cash received during a week', 'Only sales forecasts', 'Only employee attendance'], e: 'A balance sheet presents an entity’s financial position at a specific date.' },
+        { re: /\b(journal entries|journal entry|bookkeeping)\b/i, q: 'What is the purpose of a journal entry?', a: 'To record a financial transaction using debits and credits', d: ['To calculate screen resolution', 'To create a marketing slogan', 'To schedule a meeting'], e: 'Journal entries record business transactions in the accounting records.' },
+        { re: /\b(trial balance)\b/i, q: 'What is the main purpose of a trial balance?', a: 'To check whether total debits equal total credits', d: ['To calculate market share', 'To list only fixed assets', 'To forecast customer demand'], e: 'A trial balance lists ledger balances and checks debit-credit equality.' },
+        { re: /\b(demand and supply|law of demand|law of supply)\b/i, q: 'According to the law of demand, what generally happens when price rises, other things being equal?', a: 'Quantity demanded tends to fall', d: ['Quantity demanded always doubles', 'Supply becomes zero', 'Demand becomes perfectly inelastic'], e: 'The law of demand describes an inverse relationship between price and quantity demanded, other things equal.' },
+        { re: /\b(depreciation)\b/i, q: 'What does depreciation generally represent in accounting?', a: 'Allocating an asset’s depreciable cost over its useful life', d: ['Recording a new liability only', 'Increasing cash receipts', 'Removing all operating expenses'], e: 'Depreciation allocates the cost of a tangible asset over its useful life.' },
+    ];
+
+    const genericTemplates = [
+        (topic, subject) => ({
+            q: `Which statement best describes the role of "${topic}" in ${subject}?`,
+            a: `A concept or skill used to understand and solve problems in ${subject}.`,
+            d: ['A decorative label with no practical meaning.', 'A replacement for every other concept in the subject.', 'A task that never needs explanation or practice.'],
+            e: `The topic "${topic}" should be understood in the context of ${subject} and connected to practical examples.`
+        }),
+        (topic) => ({
+            q: `Which action best demonstrates practical understanding of "${topic}"?`,
+            a: 'Apply the concept to a new example and explain each step.',
+            d: ['Memorize the topic name without understanding it.', 'Copy one answer without checking the reasoning.', 'Skip practice and rely only on recognition.'],
+            e: `Being able to apply and explain "${topic}" is a stronger sign of understanding than memorizing its name.`
+        }),
+        (topic) => ({
+            q: `You get a question about "${topic}" wrong. What should you review first?`,
+            a: 'The core idea, relevant rules, and a worked example.',
+            d: ['Only the question number.', 'An unrelated topic from another subject.', 'The page color and layout of your notes.'],
+            e: `Reviewing the core idea and a worked example helps identify the gap in your understanding of "${topic}".`
+        }),
+        (topic) => ({
+            q: `Which result is the strongest evidence that you have learned "${topic}"?`,
+            a: 'You can solve a fresh question and explain why the solution works.',
+            d: ['You recognize the topic name when you see it.', 'You can copy a familiar example only.', 'You have opened the notes once.'],
+            e: `Independent practice and clear explanation are useful checks of mastery for "${topic}".`
+        })
+    ];
+
+    const buildQuestionForTopic = (unit, index) => {
+        const rule = factRules.find(item => item.re.test(unit.topicName));
+        const context = unit.parentTopic ? `${unit.parentTopic} · ${unit.topicName}` : unit.topicName;
+        if (rule && index % 2 === 0) {
+            return shuffleAnswers(rule.q, rule.a, rule.d, rule.e, context, unit.subjectName);
+        }
+        const template = genericTemplates[index % genericTemplates.length];
+        const data = template(unit.topicName, unit.subjectName);
+        return shuffleAnswers(data.q, data.a, data.d, data.e, context, unit.subjectName);
+    };
+
+    const getDailyQuizQuestions = (subjectId, amount) => {
+        let pool = getTopicPool();
+        const selectedUnitIds = Array.isArray(window.studyHubQuizSelectedTopicIds) ? window.studyHubQuizSelectedTopicIds : [];
+        if (selectedUnitIds.length) pool = pool.filter(item => selectedUnitIds.includes(item.unitId));
+        const todayUnits = getTodayTopicSet(pool, subjectId);
+        if (!todayUnits.length) return [];
+        const dateNumber = Number(getTodayKey().replace(/-/g, '')) || 0;
+        const questions = [];
+        for (let i = 0; i < amount; i++) {
+            const unit = todayUnits[i % todayUnits.length];
+            questions.push(buildQuestionForTopic(unit, i + dateNumber));
+        }
+        return questions;
+    };
+
+    const getSyllabusSubjectOptions = () => {
+        const selectedUnitIds = Array.isArray(window.studyHubQuizSelectedTopicIds) ? window.studyHubQuizSelectedTopicIds : [];
+        const subjects = (Array.isArray(syllabusData) ? syllabusData : []).filter(subject =>
+            (Array.isArray(subject.topics) ? subject.topics : []).some(topic => {
+                const topicId = `${String(subject.id || '')}::${String(topic.id || '')}`;
+                const subtopicIds = (topic.subtopics || []).map(sub => `${topicId}::${String(sub.id || '')}`);
+                const hasSelected = !selectedUnitIds.length || selectedUnitIds.includes(topicId) || subtopicIds.some(id => selectedUnitIds.includes(id));
+                return hasSelected && (String(topic?.name || '').trim() || (Array.isArray(topic.subtopics) && topic.subtopics.some(sub => String(sub?.name || '').trim())));
+            })
+        );
+        return subjects.map(subject => `<option value="${escapeHTML(subject.id)}">${escapeHTML(subject.name || 'Untitled Subject')}</option>`).join('');
+    };
+
+    const getDailyTopicPreview = () => {
+        let previewPool = getTopicPool();
+        const selectedUnitIds = Array.isArray(window.studyHubQuizSelectedTopicIds) ? window.studyHubQuizSelectedTopicIds : [];
+        if (selectedUnitIds.length) previewPool = previewPool.filter(item => selectedUnitIds.includes(item.unitId));
+        const todayTopics = getTodayTopicSet(previewPool);
+        if (!todayTopics.length) {
+            return `<div class="empty-syllabus"><h3>No Syllabus Topics Yet</h3><p>Add subjects and topics in the Syllabus section. Your daily quiz will be built from those topics automatically.</p><button class="action-btn" type="button" data-dashboard-go="syllabus">Open Syllabus</button></div>`;
+        }
+        return `<div class="studyhub-daily-topic-list">${todayTopics.slice(0, 6).map(item => `<span class="badge">${escapeHTML(item.subjectName)} · ${escapeHTML(item.topicName)}</span>`).join('')}</div>`;
+    };
+
+    const originalOnlineQuizIntro = renderQuizIntro;
+    renderQuizIntro = function () {
+        const subjects = getSyllabusSubjectOptions();
+        const topicCount = getTopicPool().length;
+        const available = studyHubOpenTDBCategories.map(category => `<option value="${Number(category.id)}">${escapeHTML(category.name)}</option>`).join('');
+        const attempts = quizAttempts.length;
+        const best = attempts.length ? Math.max(...attempts.map(item => Number(item.percent) || 0)) : 0;
+        return `
+            <div class="panel studyhub-daily-quiz-panel">
+                <div class="calendar-heading-row"><div><span class="badge">DAILY SYLLABUS QUIZ</span><h3 class="panel-title" style="margin-top:12px">Practice Today's Topics</h3><p class="panel-description">A fresh daily quiz is built from the topics and subtopics saved in your Syllabus.</p></div><span class="badge">${escapeHTML(getTodayKey())}</span></div>
+                <div class="topic-actions" style="margin:12px 0"><button class="action-btn" type="button" data-quiz-action="open-syllabus">Open Syllabus & Select Topics</button>${Array.isArray(window.studyHubQuizSelectedTopicIds) && window.studyHubQuizSelectedTopicIds.length ? `<button class="action-btn" type="button" data-quiz-action="clear-topic-selection">Clear Selection (${window.studyHubQuizSelectedTopicIds.length})</button>` : ''}</div>
+                ${Array.isArray(window.studyHubQuizSelectedTopicIds) && window.studyHubQuizSelectedTopicIds.length ? `<p class="page-subtitle">Quiz is limited to ${window.studyHubQuizSelectedTopicIds.length} selected syllabus topics.</p>` : ''}
+                <div class="studyhub-daily-quiz-controls">
+                    <label>Subject<select id="studyHubDailyQuizSubject" class="task-filter-select"><option value="all">All Subjects</option>${subjects}</select></label>
+                    <label>Question Count<select id="studyHubDailyQuizAmount" class="task-filter-select"><option value="5">5 Questions</option><option value="10" selected>10 Questions</option><option value="15">15 Questions</option></select></label>
+                    <button class="primary-btn" type="button" data-quiz-action="start-daily" ${topicCount ? '' : 'disabled'}>Start Daily Quiz</button>
+                </div>
+                <div class="progress-info" style="margin:14px 0 8px"><span>Topics in your syllabus</span><strong>${topicCount}</strong></div>
+                ${getDailyTopicPreview()}
+                <small class="studyhub-api-credit">Questions are generated from your saved topic list. The topic selection changes each day.</small>
+            </div>
+            <div class="stats-grid" style="margin-top:16px">
+                <div class="stat-card"><p>Syllabus Topics</p><h2>${topicCount}</h2></div>
+                <div class="stat-card"><p>Quiz Attempts</p><h2>${attempts}</h2></div>
+                <div class="stat-card"><p>Best Score</p><h2>${best}%</h2></div>
+            </div>
+            <div class="panel">
+                <span class="badge">GENERAL KNOWLEDGE</span>
+                <h3 class="panel-title" style="margin-top:12px">Online Trivia Quiz</h3>
+                <p class="panel-description">Load additional general-knowledge questions from the Open Trivia Database.</p>
+                <div class="studyhub-form-grid">
+                    <label>Category<select id="quizCategory" class="task-filter-select"><option value="">Any Category</option>${available}</select></label>
+                    <label>Difficulty<select id="quizDifficulty" class="task-filter-select"><option value="any">Any Difficulty</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
+                    <label>Questions<select id="quizAmount" class="task-filter-select"><option value="5">5 Questions</option><option value="10" selected>10 Questions</option><option value="15">15 Questions</option><option value="20">20 Questions</option></select></label>
+                </div>
+                <div class="topic-actions" style="margin-top:14px"><button class="primary-btn" type="button" data-quiz-action="start">Load Online Trivia</button></div>
+                <p class="quiz-feedback" id="studyHubOnlineQuizMessage" role="status">${escapeHTML(studyHubOpenTDBError || (studyHubOpenTDBCategories.length ? 'Categories are ready.' : 'Loading online categories…'))}</p>
+                <small class="studyhub-api-credit">Question source: Open Trivia Database · Internet connection required.</small>
+            </div>
+            <div class="panel">
+                <h3 class="panel-title">Recent Quiz Attempts</h3>
+                ${attempts ? quizAttempts.slice(0, 5).map(item => `<div class="list-item"><div class="item-info"><strong>${escapeHTML(item.category)}</strong><small>${escapeHTML(new Date(item.date).toLocaleString('en-IN'))}</small></div><span class="badge">${item.score}/${item.total} · ${item.percent}%</span></div>`).join('') : '<p class="empty-state">No quiz attempts yet.</p>'}
+            </div>
+        `;
+    };
+
+    const previousRenderQuizSession = renderQuizSession;
+    renderQuizSession = function () {
+        let html = previousRenderQuizSession.apply(this, arguments);
+        const question = quizState?.questions?.[quizState.index];
+        if (quizState?.mode === 'daily-syllabus' && question?.topicLabel) {
+            const marker = '<h3 class="panel-title">';
+            html = html.replace(marker, `<small class="studyhub-quiz-topic-label">${escapeHTML(question.subjectName || '')} · ${escapeHTML(question.topicLabel)}</small>${marker}`);
+        }
+        return html;
+    };
+
+    const originalOnlineStart = startStudyHubQuiz;
+    const startDailySyllabusQuiz = () => {
+        const subjectId = document.getElementById('studyHubDailyQuizSubject')?.value || 'all';
+        const amount = Math.min(15, Math.max(5, Number(document.getElementById('studyHubDailyQuizAmount')?.value || 10)));
+        const questions = getDailyQuizQuestions(subjectId, amount);
+        const root = document.getElementById('quizWorkspace');
+        if (!questions.length) {
+            if (root) root.innerHTML = '<div class="panel"><h3 class="panel-title">No topics available</h3><p class="page-subtitle">Add at least one topic in Syllabus before starting a daily quiz.</p><button class="action-btn" type="button" data-dashboard-go="syllabus">Open Syllabus</button></div>';
+            return;
+        }
+        quizState = {
+            started: true,
+            mode: 'daily-syllabus',
+            category: 'Daily Syllabus',
+            questions,
+            index: 0,
+            score: 0,
+            answered: false,
+            selectedIndex: null,
+            completed: false
+        };
+        if (root) root.innerHTML = renderQuizSession();
+    };
+
+    startStudyHubQuiz = function () {
+        // The existing Try Again button repeats the current quiz mode.
+        if (quizState?.mode === 'daily-syllabus' && !document.getElementById('quizDifficulty')) {
+            startDailySyllabusQuiz();
+            return;
+        }
+        quizState.mode = 'online-trivia';
+        return originalOnlineStart.apply(this, arguments);
+    };
+
+    pageContent.addEventListener('click', event => {
+        const button = event.target.closest?.('[data-quiz-action="start-daily"]');
+        if (!button || currentPage !== 'quiz') return;
+        event.preventDefault();
+        event.stopPropagation();
+        startDailySyllabusQuiz();
+    });
+
+    if (!document.getElementById('studyHubDailyQuizStyles')) {
+        const style = document.createElement('style');
+        style.id = 'studyHubDailyQuizStyles';
+        style.textContent = `
+            .studyhub-daily-quiz-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; align-items:end; }
+            .studyhub-daily-quiz-controls label { display:flex; flex-direction:column; gap:7px; font-size:12px; color:var(--muted); }
+            .studyhub-daily-topic-list { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+            .studyhub-quiz-topic-label { display:block; color:var(--muted); font-size:11px; margin:12px 0 8px; }
+            @media(max-width:700px) { .studyhub-daily-quiz-controls { grid-template-columns:minmax(0,1fr); } }
+        `;
+        document.head.appendChild(style);
+    }
+})();
+
+
+// ============================================================================
+// ACCOUNT-SCOPED DATA: CLOUD RESTORE, LOGOUT CLEANUP, NOTES BACKUP, FULL RESET
+// ============================================================================
+(function studyHubAccountDataAndReset() {
+    const OWNER_KEY = "studyhub_sync_owner_uid_v1";
+    const PRESERVE_LOCAL_KEYS = new Set([
+        STUDYHUB_FRESH_START_MARKER,
+        STUDYHUB_PROFILE_KEY,
+        STUDYHUB_ACCOUNTS_KEY,
+        OWNER_KEY
+    ]);
+
+    async function clearNotesDatabase() {
+        try {
+            const db = await notesDBPromise;
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(NOTES_STORE_NAME, "readwrite");
+                tx.objectStore(NOTES_STORE_NAME).clear();
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error);
+            });
+            notesData = [];
+            notesReady = true;
+        } catch (error) {
+            console.warn("StudyHub notes could not be cleared:", error);
+        }
+    }
+
+    window.studyHubClearLocalUserData = async function ({ preserveOwner = false, clearNotes = true } = {}) {
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith("studyhub_") && !PRESERVE_LOCAL_KEYS.has(key) && !(preserveOwner && key === OWNER_KEY)) keys.push(key);
+        }
+        keys.forEach(key => { try { localStorage.removeItem(key); } catch (_) {} });
+        if (!preserveOwner) { try { localStorage.removeItem(OWNER_KEY); } catch (_) {} }
+        if (clearNotes) await clearNotesDatabase();
+    };
+
+    // Notes and attached PDFs / handwritten pages are backed up in small Firestore chunks.
+    const NOTES_META_ID = "notes";
+    const NOTE_CHUNK_SIZE = 420000;
+    let notesSyncUnsubscribe = null;
+    let notesSyncUserId = "";
+    let notesPushInProgress = false;
+    let applyingRemoteNotes = false;
+    let notesPushTimer = null;
+
+    function bytesToBase64(buffer) {
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+            binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+        }
+        return btoa(binary);
+    }
+
+    function base64ToBytes(base64) {
+        const binary = atob(base64 || "");
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+    }
+
+    async function serializeNotesForCloud(notes) {
+        const list = [];
+        for (const note of notes || []) {
+            const item = { ...note };
+            if (item.pdfBlob instanceof Blob) {
+                item.pdfBlob = {
+                    __studyHubBlob: true,
+                    type: item.pdfBlob.type || "application/pdf",
+                    base64: bytesToBase64(await item.pdfBlob.arrayBuffer())
+                };
+            } else if (item.pdfBlob && typeof item.pdfBlob === "object" && item.pdfBlob.__studyHubBlob) {
+                // Already serialized.
+            } else if (item.pdfBlob) {
+                item.pdfBlob = null;
+            }
+            list.push(item);
+        }
+        return JSON.stringify(list);
+    }
+
+    function deserializeNotesFromCloud(json) {
+        const list = JSON.parse(json || "[]");
+        return (Array.isArray(list) ? list : []).map(item => {
+            const note = { ...item };
+            if (note.pdfBlob && note.pdfBlob.__studyHubBlob) {
+                const bytes = base64ToBytes(note.pdfBlob.base64);
+                note.pdfBlob = new Blob([bytes], { type: note.pdfBlob.type || "application/pdf" });
+            }
+            return note;
+        });
+    }
+
+    async function replaceLocalNotes(notes) {
+        applyingRemoteNotes = true;
+        try {
+            const db = await notesDBPromise;
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(NOTES_STORE_NAME, "readwrite");
+                const store = tx.objectStore(NOTES_STORE_NAME);
+                store.clear();
+                (notes || []).forEach(note => store.put(note));
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error);
+            });
+            notesData = await getAllNotesFromDB();
+            notesReady = true;
+            if (typeof currentPage !== "undefined" && (currentPage === "notes" || currentPage === "dashboard")) renderPage(currentPage);
+        } finally {
+            applyingRemoteNotes = false;
+        }
+    }
+
+    window.studyHubPushNotesCloud = async function () {
+        const user = studyHubFirebaseAuth?.currentUser;
+        if (!user || !studyHubFirestore || notesPushInProgress || applyingRemoteNotes) return;
+        notesPushInProgress = true;
+        try {
+            const notes = await getAllNotesFromDB();
+            const json = await serializeNotesForCloud(notes);
+            const chunks = [];
+            for (let i = 0; i < json.length; i += NOTE_CHUNK_SIZE) chunks.push(json.slice(i, i + NOTE_CHUNK_SIZE));
+            const metaRef = studyHubFirestore.collection("users").doc(user.uid).collection("appData").doc(NOTES_META_ID);
+            const chunksRef = metaRef.collection("chunks");
+            const existing = await chunksRef.get();
+            const batch = studyHubFirestore.batch();
+            chunks.forEach((data, index) => batch.set(chunksRef.doc(String(index).padStart(5, "0")), { index, data }));
+            existing.docs.forEach(doc => {
+                const index = Number(doc.data()?.index);
+                if (!Number.isInteger(index) || index >= chunks.length) batch.delete(doc.ref);
+            });
+            await batch.commit();
+            await metaRef.set({ chunkCount: chunks.length, noteCount: notes.length, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        } catch (error) {
+            console.error("StudyHub notes cloud backup failed:", error);
+            studyHubSetCloudStatus("Notes cloud backup failed", false);
+        } finally {
+            notesPushInProgress = false;
+        }
+    };
+
+    window.studyHubClearNotesCloud = async function () {
+        const user = studyHubFirebaseAuth?.currentUser;
+        if (!user || !studyHubFirestore) return;
+        const metaRef = studyHubFirestore.collection("users").doc(user.uid).collection("appData").doc(NOTES_META_ID);
+        const chunks = await metaRef.collection("chunks").get();
+        let batch = studyHubFirestore.batch();
+        let count = 0;
+        for (const doc of chunks.docs) {
+            batch.delete(doc.ref);
+            count++;
+            if (count >= 450) { await batch.commit(); batch = studyHubFirestore.batch(); count = 0; }
+        }
+        if (count) await batch.commit();
+        await metaRef.set({ chunkCount: 0, noteCount: 0, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    };
+
+    async function applyNotesSnapshot(snapshot) {
+        if (!snapshot.exists) {
+            await window.studyHubPushNotesCloud();
+            return;
+        }
+        const meta = snapshot.data() || {};
+        const chunkCount = Math.max(0, Number(meta.chunkCount) || 0);
+        if (!chunkCount) {
+            const local = await getAllNotesFromDB();
+            if (local.length) await replaceLocalNotes([]);
+            return;
+        }
+        const user = studyHubFirebaseAuth?.currentUser;
+        if (!user) return;
+        const chunksSnap = await studyHubFirestore.collection("users").doc(user.uid).collection("appData").doc(NOTES_META_ID).collection("chunks").get();
+        const parts = chunksSnap.docs.map(doc => doc.data()).filter(item => Number.isInteger(Number(item.index)) && typeof item.data === "string").sort((a, b) => a.index - b.index);
+        if (parts.length !== chunkCount) return;
+        const json = parts.map(item => item.data).join("");
+        const remoteNotes = deserializeNotesFromCloud(json);
+        const localNotes = await getAllNotesFromDB();
+        const localJson = await serializeNotesForCloud(localNotes);
+        if (localJson !== json) await replaceLocalNotes(remoteNotes);
+    }
+
+    window.studyHubStartNotesCloudSync = function (user) {
+        if (!studyHubFirestore || !user) return;
+        if (notesSyncUserId === user.uid && notesSyncUnsubscribe) return;
+        if (notesSyncUnsubscribe) notesSyncUnsubscribe();
+        notesSyncUserId = user.uid;
+        const metaRef = studyHubFirestore.collection("users").doc(user.uid).collection("appData").doc(NOTES_META_ID);
+        notesSyncUnsubscribe = metaRef.onSnapshot(snapshot => {
+            if (notesPushInProgress || applyingRemoteNotes) return;
+            applyNotesSnapshot(snapshot).catch(error => console.error("StudyHub notes restore failed:", error));
+        }, error => console.error("StudyHub notes cloud listener failed:", error));
+    };
+
+    window.studyHubStopNotesCloudSync = function () {
+        if (notesSyncUnsubscribe) notesSyncUnsubscribe();
+        notesSyncUnsubscribe = null;
+        notesSyncUserId = "";
+        clearTimeout(notesPushTimer);
+    };
+
+    // Any note create/edit/delete queues a cloud backup for the currently signed-in account.
+    const originalSaveNoteToDB = saveNoteToDB;
+    saveNoteToDB = async function (note) {
+        const result = await originalSaveNoteToDB(note);
+        if (!applyingRemoteNotes && studyHubFirebaseAuth?.currentUser) {
+            clearTimeout(notesPushTimer);
+            notesPushTimer = setTimeout(() => window.studyHubPushNotesCloud(), 900);
+        }
+        return result;
+    };
+    const originalDeleteNoteFromDB = deleteNoteFromDB;
+    deleteNoteFromDB = async function (noteId) {
+        const result = await originalDeleteNoteFromDB(noteId);
+        if (!applyingRemoteNotes && studyHubFirebaseAuth?.currentUser) {
+            clearTimeout(notesPushTimer);
+            notesPushTimer = setTimeout(() => window.studyHubPushNotesCloud(), 900);
+        }
+        return result;
+    };
+
+    // Keep every user's local cache isolated. The remote snapshot supplies the account's copy.
+    const currentAuthUser = studyHubFirebaseAuth?.currentUser;
+    if (currentAuthUser) {
+        const owner = localStorage.getItem(OWNER_KEY) || "";
+        if (owner && owner !== currentAuthUser.uid) window.studyHubClearLocalUserData({ preserveOwner: true, clearNotes: true });
+        try { localStorage.setItem(OWNER_KEY, currentAuthUser.uid); } catch (_) {}
+    }
+
+    // Full reset affects only app data; the user's login/account remains active.
+    pageContent.addEventListener("click", async event => {
+        const clearButton = event.target.closest?.("#studyHubClearAllDashboardData");
+        if (!clearButton) return;
+        event.preventDefault();
+        if (clearButton.disabled) return;
+        const confirmed = window.confirm("Are you sure about clearing all StudyHub settings and dashboard data? This will permanently delete your syllabus, topics, tasks, notes, PDFs, study time, quiz history, resources, and customizations. Your account and login will remain active.");
+        if (!confirmed) return;
+        clearButton.disabled = true;
+        clearButton.textContent = "Clearing...";
+        try {
+            clearTimeout(window.__studyHubCloudSaveTimer);
+            if (studyHubCloudUnsubscribe) studyHubCloudUnsubscribe();
+            studyHubCloudUnsubscribe = null;
+            if (typeof window.studyHubStopNotesCloudSync === "function") window.studyHubStopNotesCloudSync();
+            await window.studyHubClearNotesCloud?.();
+            const activeUser = studyHubFirebaseAuth?.currentUser;
+            if (activeUser && studyHubFirestore) {
+                await studyHubFirestore.collection("users").doc(activeUser.uid).collection("appData").doc("main").set({ values: {}, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+            }
+            await window.studyHubClearLocalUserData({ preserveOwner: true, clearNotes: true });
+            try { if (activeUser) localStorage.setItem(OWNER_KEY, activeUser.uid); } catch (_) {}
+            window.location.reload();
+        } catch (error) {
+            console.error("StudyHub full reset failed:", error);
+            alert("The dashboard could not be fully cleared. Check your internet connection and try again.");
+            clearButton.disabled = false;
+            clearButton.textContent = "Clear All Settings and Dashboard";
+            if (studyHubFirebaseAuth?.currentUser) studyHubStartCloudSync(studyHubFirebaseAuth.currentUser);
+            if (studyHubFirebaseAuth?.currentUser) window.studyHubStartNotesCloudSync(studyHubFirebaseAuth.currentUser);
+        }
+    });
+})();
+
+// ============================================================================
+// QUIZ ↔ SYLLABUS TOPIC PICKER
+// ============================================================================
+window.studyHubQuizSelectedTopicIds = Array.isArray(window.studyHubQuizSelectedTopicIds) ? window.studyHubQuizSelectedTopicIds : [];
+let studyHubQuizSelectionMode = false;
+
+(function studyHubQuizSyllabusPicker() {
+    const originalSyllabusRenderer = renderSyllabusPage;
+    renderSyllabusPage = function () {
+        const html = originalSyllabusRenderer.apply(this, arguments);
+        if (!studyHubQuizSelectionMode) return html;
+        const groups = (Array.isArray(syllabusData) ? syllabusData : []).map(subject => {
+            const topics = (subject.topics || []).map(topic => {
+                const topicId = `${String(subject.id || '')}::${String(topic.id || '')}`;
+                const topicChecked = window.studyHubQuizSelectedTopicIds.includes(topicId) ? 'checked' : '';
+                const subItems = (topic.subtopics || []).map(subtopic => {
+                    const subId = `${topicId}::${String(subtopic.id || '')}`;
+                    const checked = window.studyHubQuizSelectedTopicIds.includes(subId) ? 'checked' : '';
+                    return `<label class="studyhub-quiz-picker-item studyhub-quiz-picker-sub"><input type="checkbox" data-studyhub-quiz-pick value="${escapeHTML(subId)}" ${checked}><span>${escapeHTML(subtopic.name || 'Untitled subtopic')}</span></label>`;
+                }).join('');
+                return `<div class="studyhub-quiz-picker-topic"><label class="studyhub-quiz-picker-item"><input type="checkbox" data-studyhub-quiz-pick value="${escapeHTML(topicId)}" ${topicChecked}><strong>${escapeHTML(topic.name || 'Untitled topic')}</strong></label>${subItems}</div>`;
+            }).join('');
+            return `<section class="studyhub-quiz-picker-subject"><h4>${escapeHTML(subject.name || 'Untitled Subject')}</h4>${topics || '<p class="empty-state">No topics in this subject yet.</p>'}</section>`;
+        }).join('');
+        const picker = `<div class="panel studyhub-quiz-topic-picker"><div class="calendar-heading-row"><div><h3 class="panel-title">Select Syllabus Topics for Quiz</h3><p class="panel-description">Choose the topics and subtopics you want to practise. Your selection will be used in the Quiz section.</p></div><span class="badge">${syllabusData.reduce((total, subject) => total + (subject.topics || []).length + (subject.topics || []).reduce((n, topic) => n + (topic.subtopics || []).length, 0), 0)} Topics</span></div><div class="studyhub-quiz-picker-list">${groups || '<p class="empty-state">Add a subject and topics first.</p>'}</div><div class="topic-actions" style="margin-top:16px"><button type="button" class="primary-btn" data-studyhub-quiz-picker-action="use">Use Selected Topics in Quiz</button><button type="button" class="action-btn" data-studyhub-quiz-picker-action="all">Use All Topics</button><button type="button" class="action-btn" data-studyhub-quiz-picker-action="cancel">Cancel</button></div></div>`;
+        return html.replace('<div class="syllabus-toolbar">', picker + '<div class="syllabus-toolbar">');
+    };
+
+    // Quiz's Open Syllabus control enters a dedicated topic-selection mode.
+    pageContent.addEventListener('click', event => {
+        const openButton = event.target.closest?.('[data-quiz-action="open-syllabus"]');
+        if (openButton && currentPage === 'quiz') {
+            event.preventDefault();
+            event.stopPropagation();
+            studyHubQuizSelectionMode = true;
+            renderPage('syllabus');
+            return;
+        }
+        const pickerAction = event.target.closest?.('[data-studyhub-quiz-picker-action]');
+        if (!pickerAction || currentPage !== 'syllabus' || !studyHubQuizSelectionMode) return;
+        const action = pickerAction.dataset.studyhubQuizPickerAction;
+        if (action === 'cancel') {
+            studyHubQuizSelectionMode = false;
+            renderPage('quiz');
+            return;
+        }
+        if (action === 'all') {
+            window.studyHubQuizSelectedTopicIds = [];
+        } else {
+            const selected = Array.from(pageContent.querySelectorAll('[data-studyhub-quiz-pick]:checked')).map(input => input.value);
+            if (!selected.length) {
+                alert('Select at least one syllabus topic or subtopic, or choose Use All Topics.');
+                return;
+            }
+            window.studyHubQuizSelectedTopicIds = selected;
+        }
+        studyHubQuizSelectionMode = false;
+        renderPage('quiz');
+    });
+
+    // Allow the legacy empty-state Open Syllabus button to enter the same selection flow.
+    pageContent.addEventListener('click', event => {
+        const button = event.target.closest?.('.studyhub-daily-quiz-panel [data-dashboard-go="syllabus"]');
+        if (!button || currentPage !== 'quiz') return;
+        event.preventDefault();
+        event.stopPropagation();
+        studyHubQuizSelectionMode = true;
+        renderPage('syllabus');
+    }, true);
+
+    if (!document.getElementById('studyHubQuizPickerStyles')) {
+        const style = document.createElement('style');
+        style.id = 'studyHubQuizPickerStyles';
+        style.textContent = `
+            .studyhub-quiz-topic-picker { margin-bottom:18px; border-color:var(--accent,rgba(139,92,246,.45)); }
+            .studyhub-quiz-picker-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-top:14px; }
+            .studyhub-quiz-picker-subject { padding:14px; border:1px solid var(--border-color,rgba(255,255,255,.12)); border-radius:12px; min-width:0; }
+            .studyhub-quiz-picker-subject h4 { margin:0 0 10px; }
+            .studyhub-quiz-picker-topic { padding:9px 0; border-top:1px solid var(--border-color,rgba(255,255,255,.1)); }
+            .studyhub-quiz-picker-item { display:flex; align-items:flex-start; gap:9px; padding:5px 0; cursor:pointer; line-height:1.45; }
+            .studyhub-quiz-picker-item input { flex:0 0 auto; margin-top:3px; accent-color:var(--accent,#8b5cf6); }
+            .studyhub-quiz-picker-sub { padding-left:24px; opacity:.88; font-size:13px; }
+            @media(max-width:600px) { .studyhub-quiz-picker-list { grid-template-columns:1fr; } }
+        `;
+        document.head.appendChild(style);
+    }
+
+    // Preserve the user's topic selection when navigating to Quiz; remove it only on request.
+    pageContent.addEventListener('click', event => {
+        const clear = event.target.closest?.('[data-quiz-action="clear-topic-selection"]');
+        if (!clear || currentPage !== 'quiz') return;
+        window.studyHubQuizSelectedTopicIds = [];
+        renderPage('quiz');
+    });
+})();

@@ -5338,3 +5338,41 @@ tbody tr:hover {
     opacity: .55;
     cursor: wait;
 }
+
+
+/* Resources page spacing: keep each resource card and saved video row visually separate. */
+#resourceGrid.resource-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    column-gap: 28px !important;
+    row-gap: 28px !important;
+    gap: 28px !important;
+    padding: 20px 16px 28px !important;
+    margin: 20px 0 0 !important;
+    align-items: stretch !important;
+}
+#resourceGrid.resource-grid > .resource-card {
+    margin: 0 !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    align-self: stretch !important;
+}
+#customVideoList.item-list {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+    margin-top: 14px !important;
+}
+#customVideoList.item-list > .list-item {
+    margin: 0 !important;
+    padding: 14px !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 10px !important;
+    background: var(--surface, var(--surface2)) !important;
+}
+@media (max-width: 900px) {
+    #resourceGrid.resource-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 22px !important; }
+}
+@media (max-width: 600px) {
+    #resourceGrid.resource-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 18px !important; padding: 12px 6px 20px !important; }
+}
