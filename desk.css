@@ -66,3 +66,10 @@ html,body,body *{scrollbar-width:none!important}
 .home .overview .ring{max-width:6rem}
 .home .overview .ring b{font-size:1.32rem}
 }
+
+/* Keep quiz controls readable on narrow displays. */
+@media(max-width:760px){
+ body[data-page="5"] main .panel>.grid[style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important;gap:.65rem}
+ body[data-page="5"] main .panel :is(button,select){max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ body[data-page="12"] .focusPanel input{min-width:0;width:100%}
+}

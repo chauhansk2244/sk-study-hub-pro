@@ -1,0 +1,188 @@
+.shortName{display:none}
+.dialogActions,.chartCaption{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-top:.9rem}
+.dialogActions button{min-width:6rem}
+.home .kpis .title button[data-do=goals]{width:2.5rem;height:2.5rem;padding:0;border-radius:50%;display:grid;place-items:center}
+.home .kpis .title button[data-do=goals] svg{transform:none}
+.home .kpis .title button[data-do=goals]:hover{background:#00c6e320;color:var(--a)}
+.home .ring,.home .ring>div{border-radius:50%;overflow:hidden}
+.chartCaption{margin:.6rem 0;color:var(--a)}
+.plot{display:flex;height:8.3rem;position:relative;margin:1.2rem .45rem 2.4rem 3.3rem}
+.guide,.goalLine{width:100%;position:absolute;left:0;border-top:1px solid var(--line)}
+.guide span{position:absolute;right:calc(100% + .45rem);transform:translateY(-50%);font-size:.75rem;opacity:.82}
+.goalLine{border-top:1px dashed var(--g)}
+.point{position:relative;flex:1;outline-offset:2px}
+.point>span{position:absolute;top:calc(100% + .45rem);text-align:center;width:100%;font-size:.77rem;left:0}
+.point i{position:absolute;display:block}
+.point .bar9{bottom:0;width:51%;left:24.5%;border-radius:.45rem .45rem 0 0}
+.point b{display:none;position:absolute;top:12%;background:var(--nav);padding:.4rem;border:1px solid var(--a);border-radius:.4rem;z-index:2;font-size:.82rem}
+.point:nth-last-child(-n+3) b{right:0}
+.point:is(:hover,:focus) b{display:block}
+.grid.home .mid{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr)}
+.focusSummary,.quizGrid,.timeInputs,.weekCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem;margin:.9rem 0}
+.focusSummary>div,.weekCard{border:1px solid var(--line);background:linear-gradient(135deg,#07c9fa14,transparent);border-radius:1rem;padding:.9rem}
+.focusSummary strong,.weekCard small{display:block;margin-top:.5rem}
+.nextTask{width:100%;justify-content:start;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.focusPanel .tabs{align-self:center;display:flex;flex-wrap:wrap;justify-content:center}
+.timeInputs{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+.timeInputs input{text-align:center;font-size:1.2rem}
+.timerLayout .focusPanel{background:radial-gradient(ellipse at 50% 25%,#159fab24,transparent 62%),var(--card)}
+.timerLayout .dial strong{font-size:min(3.65rem,6.3vh,8vw)}
+#todayLive{margin:.8rem 0;font-variant-numeric:tabular-nums}
+.quizGrid [hidden]{display:none!important}
+.quizGrid>.panel{justify-content:flex-start;background:linear-gradient(150deg,#08c1f310,transparent 58%),var(--card)}
+.quizGrid label{display:grid;gap:.4rem}
+.quizGrid .tree9 label{display:flex;align-items:center;padding:.4rem}
+.tree9 input{width:1.1rem;height:1.1rem;accent-color:var(--a)}
+.tree9{max-height:20rem;overflow:auto}
+.tree9 details{margin:.35rem 0}
+#chooseTopics{padding:.75rem;background:#22acd612;border:1px solid var(--line);border-radius:.8rem}
+#quizStatus:not(:empty){padding:.85rem;color:var(--a)}
+.question9{max-width:50rem;margin:1rem auto}
+.answer9{white-space:normal;text-align:left;justify-content:flex-start;padding:1rem;overflow-wrap:anywhere}
+button.right9,button.right9:hover{background:#087b4e!important;border:2px solid #36ff98;color:white!important}
+button.wrong9,button.wrong9:hover{background:#aa2745!important;border:2px solid #ff647c;color:white!important}
+.weekCards{grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))}
+.weekCard{display:block;text-align:left}
+.weekCard.selected,.weekCard:hover{border-color:var(--a)}
+.spark{height:4.5rem;display:flex;gap:.35rem;align-items:end;margin:.85rem 0}
+.spark i,.planner .bars button i{background:linear-gradient(180deg,var(--a),#4370e9);border-radius:.38rem .38rem 0 0;flex:1}
+.spark i{min-height:2px}
+.annual .track{height:.4rem}
+@media(max-width:950px){
+body:not(.focused)>header{height:auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.35rem}
+body>header .brand{flex:0 0 100%;order:-1;display:flex;justify-content:center;align-items:center;font-size:1.2rem}
+body>header .brand div{display:block}
+body>header .brand small{display:none}
+header .profile .shortName{display:block;max-width:6rem;overflow:hidden;text-overflow:ellipsis}
+header .profile .userName,header .profile svg:last-child{display:none}
+header .ai{margin-left:auto}
+body>header .search{min-width:0}
+.quizGrid{grid-template-columns:100%}
+}
+@media(max-width:620px){
+body>header .search{flex:1 0 100%;order:10}
+header .profile .shortName{max-width:4.9rem}
+body>header{gap:.16rem}
+.plot{height:7.4rem;margin-left:2.7rem}
+.point>span{font-size:.68rem}
+.focusSummary>div{padding:.58rem}
+.focusSummary strong{font-size:1.15rem}
+.timeInputs{gap:.38rem}
+.focusPanel .tabs.big button{font-size:.85rem;padding:.45rem}
+.quizGrid .pair{grid-template-columns:1fr}
+.home .overview .title{flex-wrap:wrap}
+body[data-page="8"] .planner .title{flex-wrap:wrap}
+}
+.guide span{white-space:nowrap}
+.planner .bars button i{flex:none;min-height:0}
+.planner .bars button i[style="height:0px"]{opacity:0}
+.timerLayout .focusPanel .tabs.big{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}
+.timerLayout .focusPanel .tabs.big button{white-space:nowrap;justify-content:center;padding:.65rem .15rem}
+@media(max-width:520px){.timerLayout .focusPanel .tabs.big{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.weekCard:hover{transform:translateY(-2px)}
+.weekCard,.answer9{transition:background .16s,border-color .16s}
+#quizStatus{scroll-margin-top:1rem}
+.weather small.ellipsis{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+#weatherInfo .weatherData{overflow-wrap:anywhere}
+
+/* Responsive navigation and study data */
+html{--chart:var(--a);--progress:var(--g);--gridline:var(--line)}
+body>header{background:var(--nav);border-radius:1rem}
+body>header button.profile{padding:.45rem .88rem;gap:.6rem;height:auto}
+header button[data-do=mode]{border-radius:50%;width:2.95rem;height:2.95rem;padding:.5rem;touch-action:manipulation}
+header button[data-do=mode] svg{pointer-events:none}
+.track>div{background:var(--progress);transition:width .2s}
+.plot .guide{border-color:var(--gridline)}
+.plot .goalLine{border-color:var(--progress)}
+.point .bar9,.spark i,.planner .bars button i,.previewBars i{background:linear-gradient(180deg,var(--chart),color-mix(in srgb,var(--chart) 64%,var(--card)))}
+.planner .bars,.spark,.previewBars{background:repeating-linear-gradient(to top,transparent 0 calc(25% - 1px),color-mix(in srgb,var(--gridline) 48%,transparent) calc(25% - 1px) 25%)}
+.dial{background:radial-gradient(closest-side,var(--card) 94%,transparent 95%),conic-gradient(var(--progress) 0 var(--arc,0%),var(--track) var(--arc,0%) 100%)}
+#clock,.kpis strong,.timeRow b,#todayLive,.focusSummary strong{font-variant-numeric:tabular-nums}
+#clock{white-space:nowrap;max-width:94%;font-size:min(3.3rem,5.8vh,8vw)}
+.timeRows{margin:.78rem 0;display:grid;gap:.76rem}
+.timeRow{display:grid;grid-template-columns:10rem 1fr 5.1rem;align-items:center;gap:.8rem}
+.timeRow small{float:right;color:var(--dim)}
+.timeRow b{text-align:right}
+.timeRow .track{margin:0;height:.65rem}
+.timeRow .track>div{background:var(--chart)}
+.timeRow .track>div:not([style="width:0%"]){min-width:2px}
+.subjectTime{border-top:1px solid var(--line);margin-top:.6rem;padding-top:.6rem;overflow-wrap:anywhere}
+.previewBars{height:4rem;display:flex;align-items:flex-end;justify-content:space-around;margin-top:.4rem}
+.previewBars i{height:50%;width:20%;border-radius:.2rem}
+.previewBars i:nth-child(2){height:88%}
+.previewBars i:last-child{height:32%}
+.themeActions{position:sticky;bottom:0;padding:.7rem;background:var(--card);border:1px solid var(--line);border-radius:1rem;z-index:3}
+dialog:has(.themeActions){padding-bottom:0}
+.customTabs button{flex:1 0 17%;font-size:.86rem;min-height:3.6rem}
+.customTabs button svg{pointer-events:none}
+@media(max-width:950px){
+ body:not(.focused)>header{padding:.45rem;gap:.48rem;border:0;box-shadow:none;background:transparent;border-radius:0}
+ body>main{overflow-anchor:none}
+ body>aside.open{gap:.5rem;padding:.8rem .6rem}
+ body>aside.open .nav{gap:1.22rem;padding:.55rem .95rem;min-height:46px}
+ body>header .profile .shortName{max-width:6.6rem}
+ body>header button.profile{padding:.4rem .8rem .4rem .58rem}
+ header .profile .avatar{width:27px;height:27px}
+ body>header button:not(.brand){min-height:41px}
+ body>header .search{margin:0}
+ .timeRow{grid-template-columns:8.8rem 1fr 5rem;gap:.45rem}
+}
+@media(max-width:620px){
+ body>header .ai{margin-left:auto}
+ .customTabs button{flex:1 0 29%;min-height:3.2rem}
+ .themeActions{padding:.42rem;gap:.3rem}
+ .themeActions button{font-size:.86rem;padding:.6rem .45rem}
+ dialog:has(.themeActions)>.col>p{display:none}
+ .timeRow{grid-template-columns:6rem 1fr 5.1rem;gap:.65rem}
+ .timeRow small{float:none;display:block}
+ .timeRows{gap:.54rem}
+ .focusPanel .timeInputs input{padding:.65rem .2rem}
+}
+@media(max-width:380px){
+ body:not(.focused)>header{gap:.27rem;padding:.3rem}
+ body>header button.profile{padding:.42rem .56rem;gap:.35rem}
+ body>header .profile .shortName{max-width:4.6rem}
+ body>header button:not(.brand){min-width:36px}
+ .themeActions button svg{display:none}
+}
+output{pointer-events:none}
+
+#mobileLogo{display:none}
+.clockFormat{display:flex;gap:.5rem;justify-content:center;background:var(--bg);border-radius:2rem;padding:.35rem;align-self:center}
+.clockFormat button{border-radius:2rem;padding:.7rem 1.5rem}
+#dialState{text-align:center;font-size:.82rem}
+@media(max-width:950px){
+#mobileLogo .brand{display:flex;align-items:center;justify-content:center;width:100%;height:3.5rem;background:linear-gradient(105deg,color-mix(in srgb,var(--chart) 18%,var(--card)),var(--card),color-mix(in srgb,var(--progress) 13%,var(--card)));border:1px solid var(--line);border-radius:1rem;gap:.55rem;font-size:1.24rem}
+#mobileLogo img{display:block;width:2.4rem;height:2.4rem;object-fit:contain}
+#mobileLogo small,#mobileLogo .version{display:none}
+}
+.watchPanel .pair{order:2}
+.watchPanel .flex.center.wrap{order:1}
+.watchPanel>small.center{order:3}
+@media(max-width:620px){
+ .timerLayout .watchPanel .dial{width:min(18rem,31vh,82%);margin:.5rem auto}
+ .timerLayout .watchPanel .flex.center.wrap{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;width:100%}
+ .watchPanel [data-do="resetTimer"]{grid-column:1/-1}
+ .watchPanel .flex.center.wrap button{min-height:42px}
+}
+@media screen and (max-width:950px){
+ body:not(.focused){position:relative;grid-template-rows:auto auto minmax(0,1fr);row-gap:0;padding-top:0;--slide:280ms cubic-bezier(.25,.75,.2,1)}
+ body:not(.focused)>aside.open{grid-row:3}
+ body:not(.focused)>header{margin-bottom:.65rem;padding-inline:0}
+ body:not(.focused)>#mobileLogo{display:flex;grid-column:1/-1;justify-content:center;align-items:center;height:4.7rem;overflow:hidden;transition:height var(--slide),opacity var(--slide),transform var(--slide),visibility var(--slide)}
+ body.compactNav:not(.focused)>#mobileLogo{height:0;opacity:0;transform:translateY(-1rem);visibility:hidden;pointer-events:none}
+ body:not(.focused)>main{transition:padding-bottom var(--slide)}
+ body.compactNav:not(.focused)>main{padding-bottom:5.7rem}
+}
+@media(prefers-reduced-motion:reduce){body:not(.focused)>#mobileLogo,body:not(.focused)>main{transition:none}}
+
+/* Space adjacent navigation actions without shrinking their touch targets. */
+body>aside{row-gap:clamp(10px,1.6vh,18px)}
+@media(max-width:950px){
+ body>aside.open{row-gap:20px}
+ body:not(.focused)>header{column-gap:clamp(16px,5.4vw,26px)}
+}
+@media(max-width:350px){
+ body>header button.profile{max-width:calc(78.4vw - 178px)}
+ body>header .profile .shortName{min-width:0}
+}

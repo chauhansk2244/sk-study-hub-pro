@@ -111,8 +111,8 @@ function prepare(blocks,subjects,topics){
 let existing=new Map(),seen=new Set(),rows=[],skipped=0
 let canonical=s=>norm(aliases.get(norm(s))||s)
 for(let s of subjects)existing.set(canonical(s),s)
-const key=(s,t)=>JSON.stringify([canonical(s),norm(t)])
-for(let t of topics)seen.add(key(t.subject,t.title))
+const key=(s,t,g)=>JSON.stringify([canonical(s),norm(t),norm(g||'General')])
+for(let t of topics)seen.add(key(t.subject,t.title,t.group))
 for(let b of blocks){
  let subject=b.subject.trim(),group=b.group.trim()||'General'
  if(!subject||!b.topics.length)continue
@@ -120,7 +120,7 @@ for(let b of blocks){
  if(!existing.has(id))existing.set(id,subject)
  subject=existing.get(id)
  for(let t of b.topics){let title=t.trim();if(!title)continue
- let k=key(subject,title);if(seen.has(k)){skipped++;continue}
+ let k=key(subject,title,group);if(seen.has(k)){skipped++;continue}
  seen.add(k);rows.push({subject,group,title})}
 }
 return {rows,skipped}
