@@ -3,19 +3,173 @@ const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],dl
 const names=['Dashboard','Syllabus','Notes','Tasks','Revision','Quiz','Resources','Projects','Analytics','AI Assistant','Bookmarks','Settings','Study Timer','Calendar','Writing Pad'],glyph='House SquareChartGantt BookOpen SquareCheckBig RotateCw CircleHelp Folder Layers ChartColumnIncreasing BotMessageSquare Star Settings Timer CalendarDays PenTool'.split(' '),colors=['var(--a)','#009aff','#00e96a','#ffb000','#c276ff','#ff597f','#00c1d4','#ffc800'],subjects=['JavaScript','React','Node.js','DSA','HTML & CSS','MongoDB','General','Projects'],types=['Video','PDF','Note','Book','Code','Practice','PYQ','Link','Tool','Doc'],states=['Pending','In Progress','Completed'],base={name:'Guest',goal:0,monthly:0,theme:'Midnight',style:{},folders:[],categories:[],road:[],steps:[],topics:[],notes:[],tasks:[],revision:[],resources:[],projects:[],bookmarks:[],sessions:[],attempts:[],chats:[],subjects:[],groups:[],playlists:[],alerts:true}
 let dataKey='studyhub4',pdfKey='studyhub4-files'
 let D=JSON.parse(localStorage.getItem(dataKey)||'null')||structuredClone(base),page=0,filter='All',cat='',sort='',view='',chosen='',period=7,month=0,quiz,toastId,rangeEnd=today
-function save(){try{localStorage.setItem(dataKey,JSON.stringify(D))}catch{alert('Storage full. Export a backup before leaving.')}}save()
+let channel=null,syncLabel='Local workspace'
+const dataFields=Object.keys(base).filter(k=>k!=='name')
+const stateOf=d=>Object.fromEntries(dataFields.map(k=>[k,d[k]??base[k]]))
+const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+function combine(old,local,remote){
+ if(!remote)return local
+ let out={}
+ for(let k of dataFields){
+ let a=old[k],b=local[k],c=remote[k]??base[k]
+ if(equal(a,b)){out[k]=c;continue}
+ if(equal(a,c)||!Array.isArray(b)||k==='road'||k==='steps'){out[k]=b;continue}
+ let id=x=>typeof x==='string'?x:x.id,prior=new Map(a.map(x=>[id(x),x])),here=new Map(b.map(x=>[id(x),x])),there=new Map(c.map(x=>[id(x),x]))
+ let result=[]
+ for(let item of b){let key=id(item)
+ if(!prior.has(key)||!equal(item,prior.get(key)))result.push(item)
+ else if(there.has(key))result.push(there.get(key))}
+ out[k]=[...c.filter(x=>!prior.has(id(x))&&!here.has(id(x))),...result]
+ }
+ return out
+}
+function reportSync(s){
+ syncLabel=s
+ all('.syncState').forEach(el=>el.textContent=s)
+ let el=$('.profile');if(el)el.title=s
+}
+function queueSync(force=false){
+ let c=channel;if(!c||c.key!==dataKey)return
+ if(!force&&equal(c.last,stateOf(D)))return
+ c.pending=true;clearTimeout(c.timeout);c.timeout=setTimeout(()=>runSync(c),force?0:240)
+}
+function startSync(user){
+ if(channel){channel.stop?.();clearTimeout(channel.timeout)}
+ channel=null;syncLabel=user?'Connecting…':'Local workspace'
+ if(!user)return
+ channel={key:dataKey,uid:user.uid,pending:true}
+ queueSync(true)
+}
+async function encodeStudy(value){
+ let text=JSON.stringify(value)
+ if(!window.CompressionStream||!window.DecompressionStream)return text
+ let stream=new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))
+ return firebase.firestore.Blob.fromUint8Array(new Uint8Array(await new Response(stream).arrayBuffer()))
+}
+async function decodeStudy(value){
+ if(!value)return null
+ let text=typeof value==='string'?value:await new Response(new Blob([value.toUint8Array()]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+ let d=JSON.parse(text)
+ for(let k of dataFields)if(Array.isArray(base[k])&&!Array.isArray(d[k]))throw Error('Unsupported workspace')
+ return stateOf(d)
+}
+function refreshStudy(){
+ if(page===1&&!D.subjects.includes(cat))cat=D.subjects[0]||''
+ if(dlg.open){dlg.addEventListener('close',()=>{if(!page&&!dlg.open)render()},{once:true});return}
+ if(page!==14&&!quiz&&!$('main input:focus,main textarea:focus,main select:focus,main video,main #player'))render()
+}
+async function runSync(c){
+ if(c!==channel||c.busy||!c.pending)return
+ c.busy=true;c.pending=false;reportSync('Syncing…')
+ try{
+ let store=await cloud(),ref=store.collection('users').doc(c.uid)
+ if(c!==channel)return
+ c.ref=ref
+ c.last??=await localFile('get','sync-base')||structuredClone(stateOf(base))
+ if(c!==channel)return
+ let before=structuredClone(stateOf(D)),prior=c.last
+ let merged=await store.runTransaction(async tx=>{
+ let snap=await tx.get(ref),remote=await decodeStudy(snap.data()?.studyV1)
+ if(c!==channel)throw Error('Account changed')
+ let result=combine(prior,before,remote)
+ if(!equal(result,remote))tx.set(ref,{studyV1:await encodeStudy(result)},{merge:true})
+ return result
+ })
+ if(c!==channel)return
+ let latest=combine(before,stateOf(D),merged),changed=!equal(latest,stateOf(D))
+ if(changed){
+ let next={...D,...latest};localStorage.setItem(dataKey,JSON.stringify(next));D=next
+ if(pad?.saved&&!pad.dirty)pad=null
+ refreshStudy()
+ }
+ c.last=structuredClone(merged)
+ await localFile('put','sync-base',merged)
+ if(c!==channel)return
+ c.warned=false;if(!c.stop)c.stop=ref.onSnapshot(s=>{if(channel!==c||s.metadata.hasPendingWrites||s.metadata.fromCache)return
+ decodeStudy(s.data()?.studyV1).then(r=>{if(c===channel&&!equal(r,c.last))queueSync(true)}).catch(()=>{if(c===channel)reportSync('Could not read cloud records')})
+ },()=>{if(c===channel){c.stop=null;reportSync('Live updates paused · Retry sync')}})
+ reportSync('Records synced')
+ await syncFiles(c)
+ if(c!==channel)return
+ let kept=new Set([...merged.notes,...merged.resources].map(x=>x.fileCloud))
+ for(let x of [...prior.notes,...prior.resources])if(x.fileCloud&&!kept.has(x.fileCloud)){
+ for(let i=0;i<x.fileParts&&c===channel;i++)await fileParts(c,x.fileCloud,i).delete()
+ }
+ }catch(e){if(c===channel){
+ reportSync(e.code==='permission-denied'?'Sync blocked by Firestore permissions':e.code==='invalid-argument'?'Cloud record too large · Export a backup':'Saved locally · Sync pending')
+ if(!c.warned){toast(syncLabel);c.warned=true}
+ }}
+ finally{c.busy=false;if(c===channel&&c.pending)queueSync(true)}
+}
+const chunkSize=650000
+function fileParts(c,version,i){return c.ref.collection('studyFiles').doc(version+'-'+i)}
+async function syncFiles(c){
+ for(let item of [...D.notes,...D.resources]){
+ if(c!==channel)return
+ if(!item.hasPdf||item.fileCloud)continue
+ let file=await localFile('get',item.id)
+ if(!file){reportSync('Records synced · Missing local file');continue}
+ let version=item.fileVersion||uid(),ink=item.pad?await localFile('get','ink:'+item.id):null
+ let packed=new Blob([file,ink?JSON.stringify(ink):'']),count=Math.ceil(packed.size/chunkSize)
+ try{
+ for(let i=0;i<count;i++){
+ if(c!==channel)return
+ let data=await packed.slice(i*chunkSize,(i+1)*chunkSize).arrayBuffer()
+ await fileParts(c,version,i).set({data:firebase.firestore.Blob.fromUint8Array(new Uint8Array(data))})
+ }
+ if(c!==channel)return
+ if(D.notes.includes(item)||D.resources.includes(item)){
+ item.fileCloud=version;item.fileParts=count;item.size=file.size
+ await localFile('put','cached:'+item.id,version)
+ if(c===channel)save()
+ }
+ }catch{if(c===channel)reportSync('Records synced · File sync pending');return}
+ }
+}
+async function fileStore(action,id,file){
+ let c=channel
+ if(action!=='get'||!c)return localFile(action,id,file)
+ let key=id.replace(/^ink:/,''),x=[...D.notes,...D.resources].find(t=>t.id===key)
+ if(!x?.fileCloud)return localFile(action,id,file)
+ if(await localFile('get','cached:'+key)===x.fileCloud)return localFile(action,id,file)
+ if(!c.ref||c!==channel)throw Error('Wait for account sync, then reopen.')
+ let chunks=[]
+ for(let i=0;i<x.fileParts;i++){
+ let doc=await fileParts(c,x.fileCloud,i).get()
+ if(c!==channel||!doc.exists)throw Error('File unavailable')
+ chunks.push(doc.data().data.toUint8Array())
+ }
+ let pack=new Blob(chunks),pdf=pack.slice(0,x.size,'application/pdf'),ink=pack.size>x.size?JSON.parse(await pack.slice(x.size).text()):null
+ if(c!==channel)return
+ await Promise.all([localFile('put',key,pdf),...(ink?[localFile('put','ink:'+key,ink)]:[])])
+ if(c!==channel)return
+ await localFile('put','cached:'+key,x.fileCloud)
+ return id===key?pdf:ink
+}
+window.addEventListener('online',()=>queueSync(true))
+window.addEventListener('storage',e=>{
+ if(e.key===dataKey&&e.newValue){D=JSON.parse(e.newValue);refreshStudy();queueSync()}
+})
+window.addEventListener('focus',()=>{queueSync(true);if(!page&&!dlg.open)render()})
+
+
+function save(){try{
+ let text=JSON.stringify(D)
+ if(localStorage.getItem(dataKey)!==text){localStorage.setItem(dataKey,text);queueSync();if(page===0)queueMicrotask(()=>{if(!page&&!dlg.open)render()})}
+}catch{alert('Storage full. Export a backup before leaving.')}}
+
 function toast(s){let el=$('output');el.textContent=s;el.hidden=false;clearTimeout(toastId);toastId=setTimeout(()=>el.hidden=true,3400)}
 function icon(i){return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${(icons[i]||icons.Circle).map(([k,a])=>'<'+k+' '+Object.entries(a).map(([p,v])=>p+'="'+v+'"').join(' ')+'/>').join('')}</svg>`}
 const B=(label,cmd,cls='',ic='')=>`<button type="button" class="${cls}" data-do="${esc(cmd)}" aria-label="${esc(label||ic)}">${ic?icon(ic):''}${esc(label)}</button>`,plain=(i,c)=>B('',c,'plain',i),panel=(body,c='')=>`<section class="panel ${c}">${body}</section>`,title=(s,i='',right='')=>`<div class="title">${i?icon(i):''}<span class="grow">${esc(s)}</span>${right}</div>`,track=n=>`<div class="track"><div style="width:${Math.max(0,Math.min(+n,100))}%"></div></div>`,ring=(n,txt='',size=6,fill='')=>`<div class="ring" style="--size:${size}rem;--fill:conic-gradient(${fill||'var(--g), #00efde '+Math.min(n,100)+'%,var(--track) 0'})"><div><b>${n}%</b>${txt?'<small>'+txt+'</small>':''}</div></div>`,tag=(t,i=0)=>`<span class="tag" style="--c:${colors[i%8]}">${esc(t)}</span>`,tabs=(list,active,cmd='filter',big='')=>`<div class="tabs ${big}">${list.map((t,i)=>B(t,cmd+':'+i,t===active?'active':'')).join('')}</div>`,opts=(list,v)=>list.map(t=>`<option ${t==v?'selected':''}>${esc(t)}</option>`).join(''),square=(i,n=0)=>`<span class="square" style="--c:${colors[n%8]}">${icon(i)}</span>`
 const metrics=(rows,progress)=>`<div class="metrics">${rows.map(([label,n,i,c],k)=>panel(square(i,c??k)+`<div><b>${esc(n)}</b>${esc(label)}</div>`,'metric')).join('')}${progress?panel(ring(progress[1],'',4.65)+`<div class="grow">${progress[0]}${track(progress[1])}</div>`,'metric wide'):''}</div>`
 const dateBtn=()=>B(new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),'go:13','date pill','CalendarDays'),top=(desc,right='',name=names[page])=>`<div class="top">${icon(glyph[page])}<div class="grow"><h1>${name}</h1><p>${desc}</p></div><div class="flex">${right}</div></div>`
 function modal(t,html,large=false){dlg.className=large?'large':'';dlg.innerHTML=title(t,'',plain('X','close'))+html;if(!dlg.open)dlg.showModal()}
-function go(n){if(+n!==12&&focusMode){focusMode=false;document.body.classList.remove('focused');if(document.fullscreenElement)document.exitFullscreen()}dlg.close();page=+n;cat=page==1?(D.subjects.includes('JavaScript')?'JavaScript':D.subjects[0]||''):'';filter=page==11?'Theme':'All';view=sort=chosen='';month=0;quiz=null;$('main').scrollTop=0;render()}
+function go(n){if(+n!==12&&focusMode){focusMode=false;document.body.classList.remove('focused');if(document.fullscreenElement)document.exitFullscreen()}dlg.close();page=+n;if(!page){period=7;rangeEnd=day()}cat=page==1?(D.subjects.includes('JavaScript')?'JavaScript':D.subjects[0]||''):'';filter=page==11?'Theme':'All';view=sort=chosen='';month=0;quiz=null;$('main').scrollTop=0;render()}
 function theme(){let root=document.documentElement;root.className=D.theme=='Light'?'light':'';root.removeAttribute('style');Object.entries(D.style).forEach(([k,v])=>root.style.setProperty('--'+k,v))}
-function render(){
-theme();let light=D.theme=='Light',art=light?'-light':'',pending=D.tasks.filter(x=>x.status=='In Progress').length
+function render(){document.body.dataset.page=page;
+theme();let light=D.theme=='Light',art=light?'-light':'',pending=D.tasks.filter(x=>x.status!='Completed').length
 $('header').innerHTML=plain('Menu','menu').replace('plain','plain mobile')+`<button class="plain brand" data-do="go:0"><img src="art/cap${art}.webp"><div>StudyHub <span class="cyan">Pro</span> <span class="version">3.0</span><small>Learn · Plan · Track · Grow</small></div></button><div class="flex search">${icon('Search')}<input id="search" placeholder="Search syllabus, notes, tasks, resources..."><kbd>Ctrl + K</kbd></div>`+B('AI','go:9','ai end','Sparkles')+`<button class="plain" style="position:relative" data-do="alerts" aria-label="Notifications">${icon('Bell')}<span class="bubble">${D.alerts?D.tasks.filter(x=>x.date<today&&x.status!='Completed').length:0}</span></button>`+B('','mode','yellow',light?'Sun':'Moon')+`<button class="profile" data-do="profile"></button>`
-paintProfile()
+paintProfile();$('.profile').title=syncLabel
 $('aside').className=''
 $('aside').innerHTML=[0,1,2,14,3,12,13,4,5,6,7,8,9,10,11].map(i=>B(names[i],'go:'+i,'nav '+(i==page?'active':''),glyph[i]).replace('</button>',i==3?'<span class="badge">'+pending+'</span></button>':'</button>')).join('')+`<img class="cardart" alt="StudyHub Learn Practice Grow" src="art/card${art}.webp">`
 $('main').innerHTML=[dashboard,syllabus,library,library,library,quizzes,resources,projects,analytics,assistant,library,settings,timer,calendarPage,padPage][page]()
@@ -34,24 +188,24 @@ return [line?['6 AM','8 AM','10 AM','12 PM','2 PM','4 PM','6 PM','8 PM','10 PM']
 let max=Math.max(...arr.map(x=>x[1])),scale=Math.max(line?4:20,Math.ceil(max/4)*4),w=line?550:670,h=line?80:107,dx=(w-45)/count,Y=n=>h+20-h*n/scale,points=arr.map(([,v],i)=>[39+(i+.5)*dx,Y(v)]),path=points.map(([x,y],i)=>i?`C${x-dx/2} ${points[i-1][1]} ${x-dx/2} ${y} ${x} ${y}`:`M${x} ${y}`).join(' ')
 return `<svg class="chart" viewBox="0 0 ${w} ${h+42}" preserveAspectRatio="none" fill="currentColor" font-size="${count>7?12:15}" text-anchor="middle"><defs>${['#00fce6','#c8ff12','#00ed91'].map((c,i)=>`<linearGradient id="g${i}${line}" x2="0%" y2="100%"><stop stop-color="${c}"/><stop offset="100%" stop-color="${i?'#00fee2':'#0076be'}" stop-opacity="${i==2?.04:1}"/></linearGradient>`).join('')}</defs>${Array.from({length:5},(_,i)=>`<path d="M36 ${Y(scale*i/4)}H${w}" stroke="currentColor" opacity="${i?.16:.8}"/><text x="17" y="${Y(scale*i/4)+5}">${scale*i/4}h</text>`).join('')}<path d="M36 20V${h+20}" stroke="currentColor"/>${line?`<path d="${path}V${h+20}H${points[0][0]}Z" fill="url(#g2true)" opacity=".55"/><path d="${path}" stroke="var(--g)" fill="none" stroke-width="3"/>`:''}${arr.map(([label,v],i)=>{let [x,y]=points[i];return `<g><title>${label} · ${hm(v*60)}</title>${line?`<circle cx="${x}" cy="${y}" r="4" stroke="var(--g)" stroke-width="3" fill="white"/>`:`<rect x="${x-dx*.38}" y="${y}" width="${dx*.76}" height="${h+20-y}" fill="url(#g${v==max?1:0}false)" rx="8"/><text x="${x}" y="${y-5}" font-weight="bold" font-size="${count>7?13:18}">${v.toFixed(1)}h</text>`}<text x="${x}" y="${h+38}">${label}</text></g>`}).join('')}</svg>`}
 function subjectChart(){let rows=D.subjects.map(s=>{let a=D.topics.filter(x=>x.subject==s);return [s,percent(done(a),a.length)]}).sort((a,b)=>b[1]-a[1]),n=percent(done(D.topics),D.topics.length)
-if(!rows.length)return '<div class="flex blankChart">'+ring(0,'Overall',8.5)+'<div class="col"><p>No subjects yet</p>'+B('Add subject','groupAdd:subjects','pill cyan','Plus')+'</div></div>';return `<div class="flex" style="justify-content:space-evenly">${ring(n,'Overall',9.05)}<div class="legend">${rows.slice(0,6).map(([t,v],i)=>`<div class="flex"><span class="dot" style="background:${colors[[1,0,2,7,5,4][i]]}"></span>${esc(t)}<b class="end">${v}%</b></div>`).join('')}</div></div>`}
+if(!rows.length)return '<div class="flex blankChart">'+ring(0,'Overall',8.5)+'<div class="col"><p>No subjects yet</p>'+B('Add subject','groupAdd:subjects','pill cyan','Plus')+'</div></div>';return `<div class="flex" style="justify-content:space-evenly">${ring(n,'Overall',9.05)}<div class="legend">${rows.map(([t,v],i)=>`<div class="flex"><span class="dot" style="background:${colors[[1,0,2,7,5,4][i]]}"></span>${esc(t)}<b class="end">${v}%</b></div>`).join('')}</div></div>`}
 const periods=['7 Days','30 Days','3 Months','Custom'],rangeTabs=()=>tabs(periods,periods[[7,30,90].indexOf(period)]||'Custom','period')
 function dashboard(){
-let {minutes,goal,monthly,streak,days}=totals(),cnt=done(D.tasks),delta=minutes-sum(D.sessions.filter(x=>x.date==day(-1)).map(x=>x.minutes)),road=D.steps.length?Math.floor(sum(D.steps)/D.steps.length):0,up=D.tasks.filter(x=>x.status!='Completed'&&x.date>=today).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,2),h=new Date().getHours()
+let {minutes,goal,monthly,streak,days}=totals(),cnt=done(D.tasks),delta=minutes-sum(D.sessions.filter(x=>x.date==day(-1)).map(x=>+x.minutes)),road=D.steps.length?Math.floor(sum(D.steps)/D.steps.length):percent(done(D.topics),D.topics.length),up=D.tasks.filter(x=>x.status!='Completed'&&x.date>=today).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,2),h=new Date().getHours()
 return `<div class="top welcome"><div class="grow"><h1>Good ${h<12?'Morning':h<17?'Afternoon':'Evening'}, <i>${esc(D.name)}</i> 👋</h1><p>Consistency builds mastery. Keep going!</p></div><div class="flex welcomeTools"><button class="weather" data-do="weather" aria-label="Local weather">${weatherInner()}</button>${dateBtn()}</div></div><div class="grid home"><div class="grid kpis">${panel(ring(goal,'Daily Goal',7)+`<div class="grow">${title('Study Goal','',plain('Target','go:12'))}<strong>${hm(minutes)}</strong>${D.goal?' / '+D.goal+'h':B('Set goal','goals','plain small cyan')}${track(goal)}</div>`)}${[['Timer','Study Time',hm(minutes),(delta>=0?'+':'−')+hm(Math.abs(delta))+' vs yesterday',12],['SquareCheckBig','Tasks',cnt+' / '+D.tasks.length,percent(cnt,D.tasks.length)+'% completed',3],['Layers','Syllabus',percent(done(D.topics),D.topics.length)+'%',done(D.topics)+' of '+D.topics.length+' topics',1],['Flame','Streak',streak+' Days','Keep it up! 🔥',8]].map(([i,t,n,s,g],k)=>panel(`<div class="flex">${square(i,[0,2,1,3][k])}${t}</div><strong>${n}</strong><div class="${k<2?'green':''}">${s}</div>`).replace('<section','<section style="cursor:pointer" data-do="go:'+g+'"')).join('')}</div>
 <div class="grid overview">${panel(title('Study Overview','ChartNoAxesCombined',rangeTabs())+chart())}${panel(title('Subject Wise Progress','Layers',plain('ChartLine','go:1'))+subjectChart())}</div>
-<div class="grid mid">${panel(title('Study Time Analytics','ChartColumnIncreasing',tag(hm(minutes),2))+chart(true))}${panel(title('Goal & Roadmap Progress','Target',B(D.road.length?'View Roadmap →':'Create roadmap →','road','pill green'))+`<div class="flex road" style="gap:1.55rem">${ring(road,'Roadmap',6.7)}<div class="grow"><b>${D.road.length?'My learning roadmap':'Add your first learning milestone'}</b><br><small>${D.steps.filter(n=>n==100).length} / ${D.steps.length} stages completed</small>${track(road)}<div class="flex wrap between" style="margin-top:.65rem">${D.road.map((s,i)=>B(s+(D.steps[i]==100?' ✓':' ○'),'road','pill small '+(D.steps[i]==100?'green':''))).join('')}</div></div></div>`)}</div>
+<div class="grid mid">${panel(title('Study Time Analytics','ChartColumnIncreasing',tag(hm(minutes),2))+chart(true))}${panel(title('Goal & Roadmap Progress','Target',B(D.road.length?'View Roadmap →':'Create roadmap →','road','pill green'))+`<div class="flex road" style="gap:1.55rem">${ring(road,'Roadmap',6.7)}<div class="grow"><b>${D.road.length?'My learning roadmap':D.topics.length?'Syllabus roadmap':'Add your first learning milestone'}</b><br><small>${D.steps.length?D.steps.filter(n=>n==100).length+" / "+D.steps.length+" stages":done(D.topics)+" / "+D.topics.length+" topics"} completed</small>${track(road)}<div class="flex wrap between" style="margin-top:.65rem">${D.road.map((s,i)=>B(s+(D.steps[i]==100?' ✓':' ○'),'road','pill small '+(D.steps[i]==100?'green':''))).join('')}</div></div></div>`)}</div>
 <div class="grid low">${panel(title('Study Actions','Zap')+'<div class="actions">'+['Add Task','Add Note','Start Revision','Take Quiz','New Project'].map((s,i)=>B(s,['new:tasks','new:notes','go:4','go:5','new:projects'][i],'',['SquareCheckBig','NotebookPen','Timer','CircleHelp','Upload'][i])).join('')+'</div>')}
 ${panel(title('Upcoming','CalendarDays',B('View All →','go:3','plain'))+(!up.length?B('Plan a task','new:tasks','emptyLink','Plus'):'')+up.map(x=>`<button class="plain compact" data-do="edit:tasks:${x.id}"><div class="short">${fmt(x.date)}</div><div class="grow ellipsis"><b>${esc(x.title)}</b><small>${x.time} · ${hm(x.duration)}</small></div>${icon('Circle')}</button>`).join(''))}
 ${panel(title('Recent Notes','FileText',B('View All →','go:2','plain'))+(!D.notes.length?B('Create your first note','new:notes','emptyLink','Plus'):'')+D.notes.slice(0,3).map((x,i)=>`<button class="plain compact" data-do="show:notes:${x.id}"><span class="short" style="background:${colors[[7,1,2][i]]};color:#061526">${esc(x.subject.slice(0,3))}</span><div class="grow ellipsis"><b>${esc(x.title)}</b><small>Updated ${fmt(x.date)}</small></div>${icon('ChevronRight')}</button>`).join(''))}</div>
-${panel(`<div class="flex between wrap">${[['Target','Your Progress This Month',percent(monthly,D.monthly*60)+'% of your monthly goal'],['ChartColumnIncreasing',hm(monthly),'Total Study'],['Target',D.monthly+'h','Goal'],['Trophy',percent(monthly,D.monthly*60)+'%','Completion'],['TrendingUp',hm(Math.round(monthly/(days||1))),'Avg. per Day'],['CalendarDays',percent(days,new Date().getDate())+'%','Consistency']].map(([i,n,s],k)=>`<div class="flex">${icon(i)}<div>${k?s+'<b>'+n+'</b>':'<b>'+n+'</b>'+s}</div></div>`).join('')}${B('View Detailed Analytics →','go:8','pill')}</div>`,'footer')}</div>`}
+${panel(`<div class="flex between wrap">${[['Target','Your Progress This Month',percent(monthly,D.monthly*60)+'% of your monthly goal'],['ChartColumnIncreasing',hm(monthly),'Total Study'],['Target',D.monthly+'h','Goal'],['Trophy',percent(monthly,D.monthly*60)+'%','Completion'],['TrendingUp',hm(Math.round(monthly/(days||1))),'Avg. per Day'],['CalendarDays',percent(days,new Date().getDate())+'%','Consistency']].map(([i,n,s],k)=>`<div class="flex">${icon(i)}<div>${k?s+'<b>'+n+'</b>':'<b>'+n+'</b>'+s}</div></div>`).join('')}${B('View Detailed Analytics →','go:8','pill')}</div>`,'footer')}<div class="savedCounts">${[['Notes',2],['Resources',6],['Projects',7],['Revision',4],['Bookmarks',10],['Quizzes',5]].map(([label,i])=>B(label+' · '+(i===5?D.attempts:D[keys[i]]).length,'go:'+i,'',glyph[i])).join('')}</div></div>`}
 let filters=[],groupList=[],menuList=[],db
 const keys=['','topics','notes','tasks','revision','','resources','projects','','','bookmarks'],labels={topics:'Topic',notes:'Note',tasks:'Task',revision:'Revision',resources:'Resource',projects:'Project',bookmarks:'Bookmark',sessions:'Study Session'},arr=k=>D[k],find=(k,id)=>arr(k).find(x=>x.id==id),add=(k,l='Add '+labels[k])=>B(l,'new:'+k,'primary','Plus'),none='<div class="empty">No items here yet.</div>',more=(k,x)=>trash(k,x)+plain('EllipsisVertical','edit:'+k+':'+x.id),star=(k,x)=>B(x.fav?'★':'☆','fav:'+k+':'+x.id,'plain '+(x.fav?'yellow':'')),check=(k,x)=>B('','check:'+k+':'+x.id,'plain '+(x.status=='Completed'?'green':''),x.status=='Completed'?'SquareCheckBig':'Square'),latest=a=>a.slice().sort((a,b)=>b.date.localeCompare(a.date))
 function field(n,t,v='',type='text',extra=''){return `<label>${esc(t)}${Array.isArray(type)?`<select name="${n}">${opts(type,v)}</select>`:type=='area'?`<textarea name="${n}" ${extra}>${esc(v)}</textarea>`:`<input name="${n}" type="${type}" value="${esc(v)}" ${extra}>`}</label>`}
 function form(t,html,fn,action='Save',extra=''){modal(t,`<form id="editor" class="col">${html}<div class="flex">${extra}<button class="primary end">${esc(action)}</button></div></form>`);$('#editor').onsubmit=async e=>{e.preventDefault();let data=Object.fromEntries(new FormData(e.target));try{if(await fn(data)===false)return;dlg.close();save();render()}catch(err){alert(err.message)}}}
 function addGroup(key){form('Add '+({subjects:'Subject',categories:'Category',playlists:'Playlist',folders:'Folder',groups:'Task Group'}[key]),field('title','Name','','text','required maxlength="60"'),({title})=>{title=title.trim();if(!title||D[key].includes(title))throw Error('Enter a new name.');D[key].push(title);if(key=='subjects'){if(page!=1)go(1);cat=title;filter='All'};if(key=='folders'&&!D.subjects.includes(title)&&page==4)D.subjects.push(title)})}
 const groupsFor=k=>k=='topics'?D.subjects:k=='bookmarks'?D.categories:[...new Set([...D.folders,...D.subjects,...D[k].map(x=>x.subject).filter(Boolean),...(k=='tasks'?D.groups:[])])]
-async function fileStore(action,id,file){if(!db)db=await new Promise((ok,no)=>{let r=indexedDB.open(pdfKey,1);r.onupgradeneeded=()=>r.result.createObjectStore('pdf');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
+async function localFile(action,id,file){if(!db)db=await new Promise((ok,no)=>{let r=indexedDB.open(pdfKey,1);r.onupgradeneeded=()=>r.result.createObjectStore('pdf');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
 return new Promise((ok,no)=>{let s=db.transaction('pdf','readwrite').objectStore('pdf'),r=action=='put'?s.put(file,id):s[action](id);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 let pdfSrc
 async function showPdf(){if(pdfSrc&&!dlg.open)URL.revokeObjectURL(pdfSrc);let el=$('dialog[open] #pdf')||$('main #pdf');if(el){let blob=await fileStore('get',el.dataset.id);if(blob){let url=URL.createObjectURL(blob);el.src=url;if(dlg.open)dlg.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});else pdfSrc=url;}else el.replaceWith('PDF unavailable in this browser. Reattach the original file.')}}
@@ -76,7 +230,7 @@ if(data.type!=='PDF'){delete data.pdf;delete entry.hasPdf;delete entry.size}
 if(data.type==='PDF'&&!data.pdf?.size&&!data.url&&!entry.hasPdf)throw Error('Upload a PDF or enter its URL.')
 if(data.type==='Video'&&!data.url)throw Error('Enter a video URL.')
 }
-if(data.pdf?.size){if(await data.pdf.slice(0,5).text()!=='%PDF-')throw Error('Choose a PDF');await fileStore('put',entry.id,data.pdf);entry.hasPdf=true;entry.size=data.pdf.size}
+if(data.pdf?.size){if(await data.pdf.slice(0,5).text()!=='%PDF-')throw Error('Choose a PDF');await fileStore('put',entry.id,data.pdf);entry.fileVersion=uid();delete entry.fileCloud;delete entry.fileParts;entry.hasPdf=true;entry.size=data.pdf.size}
 if(scope!==dataKey)return false;delete entry.pdf
 if(k=='resources')D.saved=false;if(k=='notes')entry.date=today
 if(k=='tasks'||k=='sessions')entry[k=='tasks'?'duration':'minutes']=Number(data.duration||data.minutes)
@@ -87,12 +241,79 @@ if(k==='resources'){let select=$('#editor [name=type]');select.onchange=()=>{$('
 }
 const groupButtons=(a,k,allName)=>{groupList=['',...a];return groupList.map((s,i)=>`<button class="item ${cat==s?'selected':''}" data-do="group:${i}"><span style="color:${colors[i%8]}">${icon(k=='notes'?'FolderOpen':i?'Layers':'Folder')}</span><span class="grow ellipsis">${esc(s||allName)}</span><b class="short small">${D[k].filter(x=>!s||x.subject==s).length}</b></button>`).join('')}
 function toolrow(a,label='Search...',mode=true){filters=a;return `<div class="tools"><input type="search" id="local" placeholder="${label}">${tabs(a,filter)}${mode?plain(view=='grid'?'List':'LayoutGrid','layout'):''}</div>`}
+function roadmapImport(){
+let scope=dataKey,job=0,reading=false,warnings=''
+modal('Import Roadmap PDF',`<div id="roadImport" class="col">
+<label class="roadFile">Choose a text-based roadmap PDF<input type="file" id="roadFile" accept=".pdf,application/pdf"></label>
+<small>Read locally in this browser. Review subjects and chapters before adding them. Existing progress stays intact.</small>
+<div id="roadStatus" role="status">Choose a PDF or paste the roadmap text below.</div>
+<details id="roadRaw"><summary>Paste or correct extracted text</summary><textarea id="roadText" placeholder="HTML&#10;Headings&#10;Forms&#10;&#10;CSS&#10;Flexbox&#10;Grid"></textarea><button type="button" id="regroup">Group by subject</button></details>
+<div id="roadBlocks" class="col"></div><div class="flex wrap roadFoot"><button type="button" id="roadAdd">+ Subject / chapter</button><small id="roadCount" class="grow"></small><button type="button" class="primary" id="roadSave" disabled>Add to Syllabus</button></div></div>`,true)
+let root=$('#roadImport'),list=$('#roadBlocks'),status=$('#roadStatus'),input=$('#roadFile'),source=$('#roadText'),submit=$('#roadSave')
+const active=n=>scope===dataKey&&root.isConnected&&dlg.open&&n===job
+const collect=()=>[...list.children].map(el=>({subject:el.querySelector('.rs').value,group:el.querySelector('.rg').value,topics:el.querySelector('textarea').value.split('\n').map(x=>x.trim()).filter(Boolean)}))
+function update(){
+ let blocks=collect(),{rows,skipped}=Roadmap.prepare(blocks,D.subjects,D.topics),invalid=blocks.some(b=>b.topics.length&&!b.subject.trim())
+ $('#roadCount').textContent=invalid?'Enter a subject for each group.':rows.length+' new topics · '+new Set(rows.map(x=>x.subject)).size+' subjects · '+skipped+' duplicates skipped'
+ submit.disabled=reading||!rows.length||invalid
+}
+function block(b={subject:'',group:'General',topics:[]}){
+ let el=document.createElement('section');el.className='panel roadBlock'
+ el.innerHTML=`<div class="flex"><label>Subject<input class="rs" placeholder="Subject" value="${esc(b.subject)}"></label><label>Chapter<input class="rg" placeholder="General" value="${esc(b.group)}"></label><button type="button" class="plain red" aria-label="Remove group">${icon('Trash2')}</button></div><label>Topics · one per line<textarea rows="${Math.max(2,Math.min(8,b.topics.length))}">${esc(b.topics.join('\n'))}</textarea></label>`
+ el.querySelector('button').onclick=()=>{el.remove();update()};list.append(el);return el
+}
+function preview(lines){
+ let blocks=Roadmap.parse(lines)
+ list.replaceChildren();blocks.forEach(block)
+ status.textContent=warnings+(blocks.length?'Check the groups below. Rename subjects, move lines or remove unwanted groups.':'No topics detected. Paste text below or add a group manually.')
+ $('#roadRaw').open=!blocks.length;update()
+}
+list.oninput=update
+$('#roadAdd').onclick=()=>{let el=block();el.querySelector('input').focus();update()}
+$('#regroup').onclick=()=>{if(!reading){warnings='';preview(source.value.split('\n'))}}
+async function read(file){
+ if(!file)return
+ let n=++job,task;reading=true;$('#roadAdd').disabled=true;$('#regroup').disabled=true;status.textContent='Reading PDF…';warnings='';source.value='';list.replaceChildren();update()
+ try{
+ if(file.size>40*1024*1024)throw Error('Please choose a PDF under 40 MB.')
+ const pdf=await import('./pdfjs/pdf.min.mjs')
+ pdf.GlobalWorkerOptions.workerSrc=new URL('./pdfjs/pdf.worker.min.mjs',document.baseURI).href
+ task=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false})
+ let doc=await task.promise,lines=[],empty=[]
+ if(doc.numPages>250)throw Error('Split this roadmap into PDFs of 250 pages or fewer.')
+ for(let i=1;i<=doc.numPages;i++){
+ if(!active(n))return
+ status.textContent='Reading page '+i+' of '+doc.numPages+'…'
+ let p=await doc.getPage(i),text=await p.getTextContent(),part=Roadmap.layout(text.items)
+ if(!part.length)empty.push(i)
+ lines.push(...part);p.cleanup()
+ }
+ if(!active(n))return
+ if(empty.length)warnings='No selectable text on page(s) '+empty.join(', ')+'. For scans, paste OCR text below. '
+ source.value=lines.map(l=>l.text).join('\n')
+ preview(lines)
+ }catch(e){if(active(n)){status.textContent=e.name==='PasswordException'?'Choose an unlocked PDF.':e.message?.startsWith('Please choose')||e.message?.startsWith('Split this')?e.message:'Could not read this PDF. Try another file or paste the text below.';$('#roadRaw').open=true}}
+ finally{if(active(n)){reading=false;$('#roadAdd').disabled=false;$('#regroup').disabled=false;update();input.value=''}if(task)await task.destroy().catch(()=>{})}
+}
+input.onchange=()=>read(input.files[0])
+submit.onclick=()=>{
+ if(!active(job)||reading)return
+ let {rows,skipped}=Roadmap.prepare(collect(),D.subjects,D.topics)
+ if(!rows.length)return update()
+ let next={...D,subjects:[...new Set([...D.subjects,...rows.map(x=>x.subject)])],topics:[...D.topics,...rows.map(x=>({...x,id:uid(),status:'Pending',priority:'Medium',date:day(),body:''}))]}
+ try{localStorage.setItem(scope,JSON.stringify(next))}catch{status.textContent='Storage is full. Nothing was added.';return}
+ D=next;queueSync();cat=rows[0].subject;filter='All';dlg.close();render();$('main').scrollTop=0;toast(rows.length+' topics added · '+skipped+' duplicates skipped')
+}
+}
+
+
 function syllabus(){
-if(!D.subjects.length)return top('Manage subjects, topics and track your syllabus progress',B('Add Subject','groupAdd:subjects','primary','Plus'))+metrics([['Total Subjects',0,'Layers'],['Total Topics',0,'SquareCheckBig'],['Completed',0,'CircleCheck'],['In Progress',0,'Clock'],['Pending',0,'Circle']],['Overall Syllabus Progress',0])+panel('<div class="empty col"><h2>No subjects yet</h2><p>Add a subject, then create your first chapter and topics.</p><div class="flex wrap" style="justify-content:center">'+B('Add first subject','groupAdd:subjects','primary','Plus')+B('Import syllabus','import:topics')+'</div></div>');let a=D.topics,l=a.filter(x=>x.subject==cat),n=percent(done(l),l.length),chapters=[...new Set(l.map(x=>x.group))],p=percent(done(a),a.length)
+let roadmap=B('Import Roadmap PDF','roadmapPDF','','Upload')
+if(!D.subjects.length)return top('Manage subjects, topics and track your syllabus progress',roadmap+B('Add Subject','groupAdd:subjects','primary','Plus'))+metrics([['Total Subjects',0,'Layers'],['Total Topics',0,'SquareCheckBig'],['Completed',0,'CircleCheck'],['In Progress',0,'Clock'],['Pending',0,'Circle']],['Overall Syllabus Progress',0])+panel('<div class="empty col"><h2>No subjects yet</h2><p>Add a subject, then create your first chapter and topics.</p><div class="flex wrap" style="justify-content:center">'+B('Add first subject','groupAdd:subjects','primary','Plus')+B('Import JSON','import:topics')+'</div></div>');let a=D.topics,l=a.filter(x=>x.subject==cat),n=percent(done(l),l.length),chapters=[...new Set(l.map(x=>x.group))],p=percent(done(a),a.length)
 groupList=D.subjects
-return top('Manage subjects, topics and track your syllabus progress',B('Add Subject','groupAdd:subjects','primary','Plus')+plain('EllipsisVertical','backup'))+metrics([['Total Subjects',D.subjects.length,'Layers'],['Total Topics',a.length,'SquareCheckBig',2],['Completed',done(a),'CircleCheck',2],['In Progress',a.filter(x=>x.status==states[1]).length,'Clock'],['Pending',a.filter(x=>x.status==states[0]).length,'Circle',0]],['Overall Syllabus Progress',p])+`<div class="tri">${panel(title('Subjects ('+D.subjects.length+')','',plain('ListFilter','sortSubjects'))+D.subjects.map((s,i)=>{let r=a.filter(x=>x.subject==s),v=percent(done(r),r.length);return `<button class="item ${s==cat?'selected':''}" data-do="group:${i}"><b class="square" style="font-size:1rem;color:${colors[(i+3)%8]}">${esc(s=='JavaScript'?'JS':s.slice(0,2))}</b><div class="grow"><b>${esc(s)}</b><div class="flex between"><small>${r.length} Topics</small>${v}%</div>${track(v)}</div></button>`}).join(''))}
+return top('Manage subjects, topics and track your syllabus progress',roadmap+B('Add Subject','groupAdd:subjects','primary','Plus')+plain('EllipsisVertical','backup'))+metrics([['Total Subjects',D.subjects.length,'Layers'],['Total Topics',a.length,'SquareCheckBig',2],['Completed',done(a),'CircleCheck',2],['In Progress',a.filter(x=>x.status==states[1]).length,'Clock'],['Pending',a.filter(x=>x.status==states[0]).length,'Circle',0]],['Overall Syllabus Progress',p])+`<div class="tri">${panel(title('Subjects ('+D.subjects.length+')','',plain('ListFilter','sortSubjects'))+D.subjects.map((s,i)=>{let r=a.filter(x=>x.subject==s),v=percent(done(r),r.length);return `<button class="item ${s==cat?'selected':''}" data-do="group:${i}"><b class="square" style="font-size:1rem;color:${colors[(i+3)%8]}">${esc(s=='JavaScript'?'JS':s.slice(0,2))}</b><div class="grow"><b>${esc(s)}</b><div class="flex between"><small>${r.length} Topics</small>${v}%</div>${track(v)}</div></button>`}).join(''))}
 ${panel(title(cat+' – Syllabus','BookOpen',tag('Progress: '+n+'%',2)+add('topics')+plain('Trash2','dropSubject'))+`<p class="small">Total: ${l.length} Topics　 |　 Completed: ${done(l)}　 |　 Pending: ${l.filter(x=>x.status==states[0]).length}</p><hr>`+toolrow(['All','Completed','In Progress','Pending'],'Search topics...',false)+chapters.map((g,i)=>{let t=l.filter(x=>x.group==g&&(filter=='All'||filter==x.status));return !t.length?'':`<details ${!i||filter!='All'?'open':''}><summary>${i+1}. ${esc(g)} <span style="float:right">${done(t)} / ${t.length} ✓</span></summary><div class="topicRows">${t.map(x=>`<div class="flex searchable">${check('topics',x)}<button class="plain small" data-do="edit:topics:${x.id}">${esc(x.title)}</button>${tag(x.priority||"Medium",x.priority==="High"?5:x.priority==="Low"?2:7)}${trash("topics",x)}</div>`).join('')}</div></details>`}).join(''))}
-<div class="col">${panel(title(cat+' Progress','ChartPie')+`<div class="flex between">${ring(n,'Completed',9)}<div class="col">${states.map((s,i)=>tag(s+'  '+l.filter(x=>x.status==s).length,i)).join('')}<b>Total Topics　${l.length}</b></div></div>`)}${panel(title('Quick Actions','Zap')+'<div class="pair">'+B('Edit Subject','renameSubject','','Pencil')+B('Import Syllabus','import:topics','','Upload')+B('Export PDF','print','','Download')+'</div>') }${panel(title('Upcoming Targets','Target')+D.tasks.filter(x=>x.status!='Completed').slice(0,5).map(x=>`<div class="flex rowline">${check('tasks',x)}<span class="grow">${esc(x.title)}</span>${tag(fmt(x.date),2)}</div>`).join(''))}</div></div>`}
+<div class="col">${panel(title(cat+' Progress','ChartPie')+`<div class="flex between">${ring(n,'Completed',9)}<div class="col">${states.map((s,i)=>tag(s+'  '+l.filter(x=>x.status==s).length,i)).join('')}<b>Total Topics　${l.length}</b></div></div>`)}${panel(title('Quick Actions','Zap')+'<div class="pair">'+B('Edit Subject','renameSubject','','Pencil')+B('Import JSON','import:topics','','Upload')+B('Export PDF','print','','Download')+'</div>') }${panel(title('Upcoming Targets','Target')+D.tasks.filter(x=>x.status!='Completed').slice(0,5).map(x=>`<div class="flex rowline">${check('tasks',x)}<span class="grow">${esc(x.title)}</span>${tag(fmt(x.date),2)}</div>`).join(''))}</div></div>`}
 const descriptions={notes:'Create, manage and organize your study notes, PDFs and important materials.',tasks:'Plan, organize and track your study tasks, practice, revision and daily goals.',revision:'Revise, retain and strengthen your concepts with a smart revision system.',bookmarks:'Save and organize your important links, notes, videos, PDFs and resources in one place.'}
 function library(){
 let k=keys[page],a=D[k],t=k=='tasks',r=k=='revision',m=k=='notes',b=k=='bookmarks',name=names[page],q=a.filter(x=>x.date==today),late=a.filter(x=>x.date<today&&x.status!='Completed'),n=percent(done(a),a.length),groups=groupsFor(k),fav=a.filter(x=>x.fav).length,pc=a.filter(x=>x.hasPdf).length
@@ -136,24 +357,45 @@ modal(x.title,'<div id="player">'+(src?`<iframe title="Study video" allow="autop
 dlg.addEventListener('close',()=>$('#player')?.remove(),{once:true})
 }
 async function pdfView(x,full=false){
-modal(x.title,`<div class="flex wrap">${B('Fullscreen','pdfSize')+B('Download','download:'+(D.notes.includes(x)?'notes':'resources')+':'+x.id)}${x.pad?B('Edit in Writing Pad','open:notes:'+x.id,'primary'):''}</div><iframe title="PDF document" id="pdf" data-id="${esc(x.id)}"></iframe>`,true)
+modal(x.title,`<div class="flex wrap pdfActions">${B('Fullscreen','pdfSize')+B('Download','download:'+(D.notes.includes(x)?'notes':'resources')+':'+x.id,'','Download')}${x.pad?B('Edit in Writing Pad','open:notes:'+x.id,'primary'):''}</div><iframe title="PDF document" id="pdf" data-id="${esc(x.id)}"></iframe>`,true)
 dlg.classList.add('reader')
-if(full)expandPDF()
+if(full){await expandPDF();return}
 await showPdf()
 }
-function expandPDF(){let on=dlg.classList.toggle('expanded'),btn=$('[data-do="pdfSize"]');btn.textContent=on?'Exit fullscreen':'Fullscreen';btn.setAttribute('aria-label',btn.textContent)}
-
-
-
-
-
-
-
-
-
-
-
-
+let stopReader
+async function expandPDF(){
+ let on=dlg.classList.toggle('expanded'),btn=dlg.querySelector('[data-do="pdfSize"]')
+ btn.textContent=on?'Exit fullscreen':'Fullscreen';btn.setAttribute('aria-label',btn.textContent)
+ if(!on){stopReader?.();if(!dlg.querySelector('iframe').src)await showPdf();return}
+ let pages=document.createElement('div'),job,observer,closed=false
+ pages.className='fullPages';pages.textContent='Opening PDF…';dlg.append(pages)
+ const quit=()=>{closed=true;observer?.disconnect();job?.destroy().catch(()=>{});pages.remove();dlg.removeEventListener('close',quit);stopReader=null}
+ stopReader=quit;dlg.addEventListener('close',quit)
+ try{
+ let id=dlg.querySelector('iframe').dataset.id
+ let [pdf,file]=await Promise.all([import('./pdfjs/pdf.min.mjs'),fileStore('get',id)])
+ if(closed)return
+ pdf.GlobalWorkerOptions.workerSrc=new URL('./pdfjs/pdf.worker.min.mjs',document.baseURI).href
+ job=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false})
+ let doc=await job.promise,first=await doc.getPage(1),view=first.getViewport({scale:1})
+ if(closed)return
+ pages.replaceChildren()
+ async function draw(box){
+ if(box.busy||box.firstChild)return
+ box.busy=true
+ try{
+ let p=await doc.getPage(+box.dataset.page),v=p.getViewport({scale:1})
+ if(closed||!box.near)return
+ let canvas=document.createElement('canvas'),viewport=p.getViewport({scale:Math.min(2600,Math.max(1200,box.clientWidth*devicePixelRatio))/v.width})
+ canvas.width=viewport.width;canvas.height=viewport.height;box.style.aspectRatio=v.width+'/'+v.height;box.append(canvas)
+ await p.render({canvasContext:canvas.getContext('2d'),viewport}).promise
+ }catch{if(!closed)box.textContent='Unable to draw page '+box.dataset.page}
+ finally{box.busy=false}
+ }
+ observer=new IntersectionObserver(entries=>entries.forEach(e=>{let b=e.target;b.near=e.isIntersecting;if(b.near)draw(b);else b.replaceChildren()}),{root:pages,rootMargin:'100% 0px'})
+ for(let i=1;i<=doc.numPages;i++){let b=document.createElement('div');b.style.aspectRatio=view.width+'/'+view.height;b.dataset.page=i;pages.append(b);observer.observe(b)}
+ }catch{if(!closed)pages.textContent='Cannot render this PDF. Exit fullscreen to use the browser viewer or download it.'}
+}
 
 
 
@@ -309,9 +551,9 @@ if(!db)await fileStore('get',id)
 if(dataKey!==scope)return
 await new Promise((ok,no)=>{let tr=db.transaction('pdf','readwrite'),s=tr.objectStore('pdf');tr.oncomplete=ok;tr.onabort=()=>no(tr.error);s.put(doc,'ink:'+id);s.put(pdf,id)})
 if(dataKey!==scope)return
-let old=find('notes',id),entry={...old,id,date:today,subject:old?.subject||'Writing Pad',title:name,hasPdf:true,size:pdf.size,pad:true,body:doc.pages.flatMap(p=>p.lines.map(l=>l.text).filter(Boolean)).join('\n')}
+let old=find('notes',id),entry={...old,id,date:today,subject:old?.subject||'Writing Pad',title:name,hasPdf:true,fileCloud:undefined,fileVersion:uid(),size:pdf.size,pad:true,body:doc.pages.flatMap(p=>p.lines.map(l=>l.text).filter(Boolean)).join('\n')}
 D.notes=[entry,...D.notes.filter(x=>x.id!==id)]
-localStorage.setItem(dataKey,JSON.stringify(D));pad.saved=true;pad.dirty=false;pad.name=name
+localStorage.setItem(dataKey,JSON.stringify(D));queueSync();pad.saved=true;pad.dirty=false;pad.name=name
 if(page===14){go(2);chosen=id;render()}toast('Saved to Notes · '+name)
 }finally{padBusy=false;studio.inert=false}
 }
@@ -439,7 +681,7 @@ if(activeReply===scope)activeReply=null;if(scope!==dataKey)return;x.messages[x.m
 const settingsTabs=['General','Theme','Account','Notifications','Data & Storage','Backup & Sync','Privacy','About'],presets=['Midnight','Light','Ocean','Forest','Sunset','Purple'],palettes=[{}, {},{a:'#00cfff',bg:'#001736',card:'#052447'},{a:'#00fd86',bg:'#001808',card:'#052918',b:'#00d680'},{a:'#ffad54',bg:'#240a14',card:'#381c26',b:'#fc4266'},{a:'#d584ff',bg:'#130829',card:'#25103d',b:'#9355ff'}]
 function settings(){
 let row=(t,i,p,buttons)=>panel(`<div class="flex wrap">${square(i)}<div class="grow"><h2>${t}</h2><small>${p}</small></div>${buttons}</div>`)
-let list=[row('Daily Study Progress Target','Target','Set your own daily study target.',B(D.goal?D.goal+' hours/day':'Not set','goals')+B('Save Target','goals','primary')),row('Appearance & Theme','Palette','Change app theme, colors, background, text, cards, logo and more.',B('Change Theme →','custom','primary')),row('Account','User',account?esc(account.email):'Guest workspace',B('Edit profile','editProfile')+B(account?'Manage account':'Log in',account?'profile':'auth:login','primary')+(account?'':B('Sign up','auth:signup'))),row('Notifications','Bell','Show overdue tasks on your dashboard',B(D.alerts?'On':'Off','alertsToggle')),row('Data & Storage','Database','Study records and PDFs are stored in this browser.',B('Export Data','export:all')),row('Backup & Sync','Cloud','Transfer study records using a JSON backup. PDF files stay on this device.',B('Export','export:all')+B('Restore','import:all')+(!account&&localStorage.getItem('studyhub3')?B('Download previous data','legacy'):'')),row('Privacy','Shield','No automatic cloud sync. External services open only when you use their controls.',B('Clear data','clear','danger')),row('StudyHub Pro 3.0','GraduationCap','Learn · Plan · Track · Grow',B('View dashboard','go:0'))]
+let list=[row('Daily Study Progress Target','Target','Set your own daily study target.',B(D.goal?D.goal+' hours/day':'Not set','goals')+B('Save Target','goals','primary')),row('Appearance & Theme','Palette','Change app theme, colors, background, text, cards, logo and more.',B('Change Theme →','custom','primary')),row('Account','User',account?esc(account.email):'Guest workspace',B('Edit profile','editProfile')+B(account?'Manage account':'Log in',account?'profile':'auth:login','primary')+(account?'':B('Sign up','auth:signup'))),row('Notifications','Bell','Show overdue tasks on your dashboard',B(D.alerts?'On':'Off','alertsToggle')),row('Data & Storage','Database','This browser keeps a local copy of your study records.',B('Export Data','export:all')),row('Backup & Sync','Cloud',account?syncLabel:'Sign in for sync. JSON backups exclude PDF files.',B('Export','export:all')+B('Restore','import:all')+(!account&&localStorage.getItem('studyhub3')?B('Download previous data','legacy'):'')),row('Privacy','Shield','No automatic cloud sync. External services open only when you use their controls.',B('Clear data','clear','danger')),row('StudyHub Pro 3.0','GraduationCap','Learn · Plan · Track · Grow',B('View dashboard','go:0'))]
 filters=settingsTabs
 return top('Customize your StudyHub experience, appearance and preferences.',dateBtn())+tabs(settingsTabs,filter,'filter','big')+'<br><div class="col">'+list[settingsTabs.indexOf(filter)]+(filter=='Theme'||filter=='General'?list[filter=='Theme'?0:1]+row('Dashboard Information','Info','Manage study goals and roadmap progress.',B('Manage →','road'))+row('Display','Monitor','Responsive laptop, tablet and mobile layout',B('Light / Dark','mode'))+row('Clear All Settings and Dashboard','Trash2','Remove saved study data from this browser.',B('Clear All Settings and Dashboard','clear','danger')):'')+'</div>'}
 function custom(){
@@ -474,7 +716,7 @@ $('#apply').onclick=()=>{D.theme=mode;D.style=preview;save();dlg.close();render(
 function download(name,blob){let el=document.createElement('a');el.href=URL.createObjectURL(blob);el.download=name;el.click();setTimeout(()=>URL.revokeObjectURL(el.href),30000)}
 async function openItem(k,id){let x=find(k,id);if(x.pad)return openPad(x);if(x.hasPdf)return pdfView(x);if(x.url&&/^https?:\/\//i.test(x.url))return window.open(x.url,'_blank','noopener');modal(x.title,x.hasPdf?`<iframe data-id="${x.id}" id="pdf" style="height:65vh"></iframe>`:`<div class="book">${esc(x.body)}</div>`,true);if(x.hasPdf)showPdf()}
 function searchAll(q=''){modal('Search StudyHub','<input id="lookup" type="search" placeholder="Search pages, topics, tasks, notes..." value="'+esc(q)+'"><div class="list" id="results"></div>');$('#lookup').oninput=e=>{let s=e.target.value.toLowerCase();$('#results').innerHTML=names.map((n,i)=>n.toLowerCase().includes(s)?B(n,'go:'+i,'item',glyph[i]):'').join('')+keys.filter(Boolean).map(k=>D[k].filter(x=>(x.title+' '+x.subject+' '+(x.body||'')).toLowerCase().includes(s)).slice(0,6).map(x=>B(labels[k]+' · '+x.title,'show:'+k+':'+x.id,'item')).join('')).join('')||none};$('#lookup').oninput({target:$('#lookup')});$('#lookup').focus();$('#lookup').setSelectionRange(q.length,q.length);$('#search').value=''}
-function backup(){modal('Backup & Sync',`<div class="col"><p>Records are saved in this browser. Export JSON for another device. PDFs and editable Writing Pad files stay in this browser and are not included in the JSON.</p>${B('Export all records','export:all') }${B('Restore backup','import:all')}${page==1?B('Export syllabus JSON','export:topics'):''}</div>`)}
+function backup(){modal('Backup & Sync',`<div class="col"><p>JSON backups exclude PDFs and Writing Pad drawings. Sign in for account sync.</p><small class="syncState">${esc(syncLabel)}</small>${account?B("Sync now","sync"):""}<p></p>${B('Export all records','export:all') }${B('Restore backup','import:all')}${page==1?B('Export syllabus JSON','export:topics'):''}</div>`)}
 function importData(k){form('Import '+k,field('file','StudyHub JSON file','','file','accept=".json" required'),async({file})=>{let data=JSON.parse(await file.text()),rows=k=='all'?data:{[k]:data}
 if(!Object.keys(rows).every(key=>Object.hasOwn(base,key)||['timer','temp','saved','model','vertical'].includes(key)))throw Error('Invalid backup.')
 if(k=='all'&&!Object.keys(base).every(key=>Object.hasOwn(data,key)))throw Error('Incomplete backup.')
@@ -510,6 +752,7 @@ go(0)},'Restore')}
 async function act(c){
 let [a,k,id]=c.split(':'),x=id&&Array.isArray(D[k])?find(k,id):null
 switch(a){
+case 'roadmapPDF':return roadmapImport()
 case 'fullPDF':return pdfView(x,true)
 case 'replacePad':pad=null;return openPad(x)
 case 'pdfSize':return expandPDF()
@@ -548,7 +791,7 @@ case 'filter':filter=filters[k];break
 case 'period':if(+k==3)return form('Custom date range',field('from','From',day(-6),'date','required')+field('to','To',today,'date','required'),v=>{let diff=(Date.parse(v.to)-Date.parse(v.from))/86400000;if(diff<0||diff>3650)throw Error('Select up to ten years, with the end after the start.');rangeEnd=v.to;period=diff+1})
 period=[7,30,90][k];rangeEnd=today;break
 case 'tag':$('#local').value=c.slice(4);$('#local').dispatchEvent(new Event('input',{bubbles:true}));return
-case 'sync':D=JSON.parse(localStorage.getItem(dataKey))||D;toast('Refreshed from this browser’s storage.');break
+case 'sync':if(channel){reportSync('Syncing…');queueSync(true);return toast('Checking cloud records…')}D=JSON.parse(localStorage.getItem(dataKey))||D;toast('Guest data is local. Sign in for account sync.');break
 case 'sortSubjects':D.subjects.reverse();break
 case 'renameSubject':if(!cat)return addGroup('subjects');return form('Edit Subject',field('name','Subject name',cat,'text','required'),v=>{if(v.name!=cat&&D.subjects.includes(v.name))throw Error('Subject already exists');for(let key of keys.filter(Boolean))D[key].forEach(x=>{if(x.subject==cat)x.subject=v.name});D.subjects[D.subjects.indexOf(cat)]=v.name;cat=v.name})
 case 'road':return form('Learning roadmap',D.road.map((s,i)=>'<div class="flex">'+field('m'+i,'Milestone',s,'text','maxlength="45"')+field('s'+i,'Progress (%)',D.steps[i],'number','min="0" max="100" required')+'</div>').join('')+field('add','New milestones, one per line','','area')+'<small>Clear a milestone name to remove that row.</small>',v=>{let pairs=D.road.map((s,i)=>[v['m'+i].trim(),+v['s'+i]]).concat(v.add.split('\n').map(s=>[s.trim().slice(0,45),0])).filter(x=>x[0]);D.road=pairs.map(x=>x[0]);D.steps=pairs.map(x=>x[1])})
@@ -592,15 +835,15 @@ case 'goals':return form('Study goals',field('goal','Daily hours',D.goal||'','nu
 case 'alertsToggle':D.alerts=!D.alerts;break
 case 'alerts':return modal('Notifications',D.alerts?D.tasks.filter(x=>x.date<=today&&x.status!='Completed').map(x=>B(fmt(x.date)+' · '+x.title,'edit:tasks:'+x.id,'item','Bell')).join('')||'You’re all caught up.':'Reminders are off.')
 case 'clear':{
-if(!confirm('Clear all study records, PDFs and preferences from this workspace on this device? This cannot be undone.'))return
+if(!confirm('Clear all study records, PDFs and preferences from this workspace and synced devices? This cannot be undone.'))return
 pad=null;let name=D.name;if(db){db.close();db=null}
 await new Promise((ok,no)=>{let req=indexedDB.deleteDatabase(pdfKey);req.onsuccess=ok;req.onerror=()=>no(req.error);req.onblocked=()=>toast('Close other StudyHub tabs to finish clearing PDFs.')})
-D=structuredClone(base);D.name=name;localStorage.removeItem(dataKey+'.location');sessionStorage.removeItem(dataKey+'.lastWeather');resetWeather();save();return go(0)}
+D=structuredClone(base);D.name=name;localStorage.removeItem(dataKey+'.location');localStorage.removeItem(dataKey+'.manualCity');sessionStorage.removeItem(dataKey+'.lastWeather');resetWeather();save();return go(0)}
 case 'legacy':return download('StudyHub-previous-workspace.json',new Blob([localStorage.getItem('studyhub3')],{type:'application/json'}))
 case 'weather':return weatherDialog()
-case 'locate':return requestWeather('gps')
+case 'locate':localStorage.removeItem(dataKey+'.manualCity');localStorage.setItem(dataKey+'.location','gps');weatherState.reading=null;weatherState.place=null;return requestWeather('gps')
 case 'refreshWeather':{let pref=localStorage.getItem(dataKey+'.location');return pref&&pref!=='gps'?requestWeather('city',JSON.parse(pref)):requestWeather('gps')}
-case 'city':return requestWeather('city',weatherState.results[k])
+case 'city':localStorage.setItem(dataKey+'.manualCity','1');return requestWeather('city',weatherState.results[k])
 case 'models':return modal('AI Models',modelButtons())
 case 'model':D.model=['Smart (Auto)','GPT Mode','Gemini Mode'][k];dlg.close();break
 case 'chat':chosen=k;break
@@ -645,7 +888,7 @@ async function placeLabel(latitude,longitude){
  let places=[...new Set([data.locality||data.city,district||data.city,data.principalSubdivision].filter(Boolean))]
  if(places.length)return places.slice(0,2).join(', ')
  }catch{}
- return 'Place unavailable · Choose city'
+ return 'GPS · '+latitude.toFixed(2)+'°, '+longitude.toFixed(2)+'°'
 }
 function paintWeather(){if($('#sky'))$('#sky').innerHTML=sky()
  let el=$('.weather');if(el)el.innerHTML=weatherInner()
@@ -656,7 +899,7 @@ function paintWeather(){if($('#sky'))$('#sky').innerHTML=sky()
  all('#weatherForm button, [data-do="locate"], [data-do="refreshWeather"]').forEach(x=>x.disabled=busy)
 }
 function weatherDialog(){
- modal('Local weather',`<div class="col"><div id="weatherInfo" aria-live="polite"></div><div class="flex">${B('Use current location','locate','primary grow','LocateFixed')}${weatherState.reading||localStorage.getItem(dataKey+'.location')?B('Refresh','refreshWeather','','RefreshCw'):''}</div><form id="weatherForm" class="flex"><input id="cityName" aria-label="City" required minlength="2" maxlength="80" placeholder="Search city or town"><button>Search</button></form><div id="cityMatches" class="list"></div><small>Allow location to get local weather. Open-Meteo receives your city search or rounded coordinates. When you use GPS, BigDataCloud also receives rounded coordinates to identify the locality. Automatic updates run every 15 minutes while this tab is active.</small><a href="https://open-meteo.com/" rel="noopener" target="_blank" class="plain cyan">Weather by Open-Meteo ↗</a></div>`)
+ modal('Local weather',`<div class="col"><div id="weatherInfo" aria-live="polite"></div><div class="flex">${B('Use current location','locate','primary grow','LocateFixed')}${weatherState.reading||localStorage.getItem(dataKey+'.location')?B('Refresh','refreshWeather','','RefreshCw'):''}</div><form id="weatherForm" class="flex"><input id="cityName" aria-label="City" required minlength="2" maxlength="80" placeholder="Search city or town"><button>Search</button></form><div id="cityMatches" class="list"></div><small>Allow location for GPS weather. If location access is blocked, choose a nearby town. Open-Meteo receives your city search or rounded coordinates. When you use GPS, BigDataCloud also receives rounded coordinates to identify the locality. Automatic updates run every 15 minutes while this tab is active.</small><a href="https://open-meteo.com/" rel="noopener" target="_blank" class="plain cyan">Weather by Open-Meteo ↗</a></div>`)
  $('#weatherForm').onsubmit=e=>{e.preventDefault();e.stopPropagation();requestWeather('search',$('#cityName').value.trim())};paintWeather()
 }
 async function weatherJSON(url){
@@ -678,11 +921,11 @@ async function requestWeather(mode,value){
  let p=value||w.place
  if(mode==='gps'){
  if(!navigator.geolocation||!window.isSecureContext)throw {code:2}
- let {coords}=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:11000,maximumAge:120000,enableHighAccuracy:false}))
+ let {coords}=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:18000,maximumAge:0,enableHighAccuracy:true}))
  p={latitude:coords.latitude,longitude:coords.longitude,name:'Finding place…',gps:true}
  }
  if(!p||seq!==w.seq)return
- let latitude=+p.latitude.toFixed(2),longitude=+p.longitude.toFixed(2)
+ let latitude=+p.latitude.toFixed(3),longitude=+p.longitude.toFixed(3)
  let label=p.gps?placeLabel(latitude,longitude):null;let data=await weatherJSON('https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude,longitude,current:'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m',daily:'sunrise,sunset',timezone:'auto'}))
  if(label){let name=await label;p={...p,name}};if(seq!==w.seq)return
  let r=data.current
@@ -696,17 +939,24 @@ async function requestWeather(mode,value){
 }
 async function autoWeather(){
  if(document.hidden||weatherState.busy)return
- let pref=localStorage.getItem(dataKey+'.location')
- if(pref&&!weatherState.reading)try{
- let last=JSON.parse(sessionStorage.getItem(dataKey+'.lastWeather'))
- if(last&&Date.now()-last.reading.at<21600000&&last.gps===(pref==='gps')){
- weatherState.reading=last.reading;weatherState.place={name:last.name,gps:last.gps};paintWeather()
- }
+ let key=dataKey,pref=localStorage.getItem(dataKey+'.location'),mode
+ try{mode=(await navigator.permissions.query({name:'geolocation'})).state}catch{}
+ if(key!==dataKey||weatherState.busy||document.hidden)return
+ if(!weatherState.reading&&pref&&pref!=='gps'&&(mode!=='granted'||localStorage.getItem(key+'.manualCity')))try{
+ let last=JSON.parse(sessionStorage.getItem(key+'.lastWeather'))
+ if(last&&!last.gps&&last.name===JSON.parse(pref).name&&Date.now()-last.reading.at<21600000){weatherState.reading=last.reading;weatherState.place=JSON.parse(pref);paintWeather()}
  }catch{}
- if(weatherState.reading&&Date.now()-weatherState.reading.at<900000&&!weatherState.error)return
- if(pref&&pref!=='gps'){try{return requestWeather('city',JSON.parse(pref))}catch{return}}
- try{if((await navigator.permissions.query({name:'geolocation'})).state=='granted')requestWeather('gps')}catch{}
+ if(weatherState.reading&&Date.now()-weatherState.reading.at<900000&&!weatherState.error&&(mode!=='granted'||weatherState.place?.gps||localStorage.getItem(key+'.manualCity')))return
+ if(mode==='granted'&&(!pref||pref==='gps'||!localStorage.getItem(dataKey+'.manualCity')))return requestWeather('gps')
+ if(pref==='gps'&&mode!=='denied')return requestWeather('gps')
+ if(pref&&pref!=='gps'){try{return requestWeather('city',JSON.parse(pref))}catch{}}
+ if(mode==='denied'){weatherState.error='Location permission is off. Allow location in your browser or search for a city.';paintWeather()}
 }
+
+
+
+
+
 function resetWeather(){Object.assign(weatherState,{seq:weatherState.seq+1,results:[],reading:null,error:'',place:null,busy:false});autoWeather()}
 setInterval(autoWeather,900000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){autoWeather();if(day()!=today)location.reload()}})
@@ -758,7 +1008,7 @@ function switchUser(user){
  photo=localStorage.getItem(dataKey+'.avatar')||'';profileWarning=''
  D=JSON.parse(localStorage.getItem(dataKey)||'null')||structuredClone(base)
  if(user)D.name=user.displayName||user.email?.split('@')[0].slice(0,15)||'Student'
- period=7;rangeEnd=today;save();go(0);resetWeather()
+ startSync(user);period=7;rangeEnd=today;save();go(0);resetWeather()
  if(user)readProfile(user)
 }
 async function readProfile(user){
@@ -794,7 +1044,7 @@ function profileMenu(){
  ${account&&!account.emailVerified?B('Send verification email','verify','item','MailCheck'):''}
  ${B(account?'Reset password':'Forgot password?','auth:reset','item','KeyRound')}
  ${account?B('Log out','logout','danger','LogOut'):''}
- <small>${esc(profileWarning||'Guest and account workspaces are separate on this device.')}</small></div>`)
+ ${account?'<small class="syncState">'+esc(syncLabel)+'</small>'+B('Sync now','sync','item','RefreshCw'):''}<small>${esc(profileWarning||'Guest records stay separate from your signed-in account.')}</small></div>`)
 }
 function authPage(mode,email=''){
  let signup=mode=='signup',reset=mode=='reset',heading=signup?'Create account':reset?'Reset password':'Welcome back'

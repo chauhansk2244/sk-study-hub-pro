@@ -21,3 +21,23 @@ body>aside .nav{min-height:2.75rem;height:clamp(2.75rem,5.2vh,3.1rem)}
 .topicRows .searchable{grid-template-columns:auto minmax(0,1fr) minmax(5.4rem,22%) minmax(2.3rem,20%)}
 .topicRows .tag{justify-self:center}.topicRows .plain.red{min-width:2rem;min-height:2rem}
 @media(max-width:620px){.topicRows .searchable{grid-template-columns:auto minmax(0,1fr) auto 2rem}}
+#roadImport{gap:.8rem}.roadFile{padding:1rem;border:1px dashed var(--a);border-radius:.85rem;background:#00ccc610;display:grid;gap:.6rem}.roadFile input{height:auto;width:100%}.roadFile input::file-selector-button{background:var(--a);color:#012432;border:0;border-radius:.5rem;padding:.55rem .8rem;margin-right:.75rem;cursor:pointer}.roadBlock label{flex:1;display:grid;gap:.28rem;font-size:.9rem;color:var(--dim)}.roadBlock .flex{margin-bottom:.6rem}.roadBlock textarea,#roadText{height:auto;min-height:5rem;width:100%;line-height:1.5;resize:vertical}.roadFoot{position:sticky;bottom:-1.18rem;background:var(--card);padding:.75rem .25rem;border-top:1px solid var(--line)}#roadSave:disabled{opacity:.52;cursor:default}#roadStatus{font-size:.96rem;color:var(--a)}#roadRaw{padding:.6rem}#roadRaw summary{cursor:pointer}.roadFoot small{min-width:9rem}
+body[data-page="1"]>main{display:flex;flex-direction:column}
+body[data-page="1"] main>.top,body[data-page="1"] main>.metrics{flex:none}
+body[data-page="1"] main>.tri{min-height:0;flex:1;grid-template-rows:minmax(0,1fr);align-items:start}
+body[data-page="1"] .tri>*{max-height:100%;min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+body[data-page="1"] .tri>.col>.panel{flex:none}
+body[data-page="1"] .tri>.panel>.title{position:sticky;top:-.9rem;z-index:2;background:var(--card);padding-block:.55rem}
+@media(max-width:1250px) and (min-width:951px){body[data-page="1"] .tri{grid-template-columns:18% minmax(0,1fr) 27%!important}body[data-page="1"] .tri>:last-child{grid-column:auto}body[data-page="1"] .tri .between{flex-wrap:wrap}body[data-page="1"] .tri .item{flex-wrap:wrap}}
+@media(max-width:950px),(max-height:560px){body[data-page="1"]>main{display:block}body[data-page="1"] main>.tri{grid-template-rows:auto}body[data-page="1"] .tri>*{max-height:calc(100dvh - 10rem);overscroll-behavior:auto}body[data-page="1"] .tri>:first-child{max-height:13rem}}
+@media(max-width:950px){header button:not(.brand){min-width:40px;min-height:40px;flex-shrink:0}header button svg,header .search svg{width:23px;height:23px;flex:none}header .profile .avatar{width:31px;height:31px}header .brand img{display:block;width:36px;height:36px;object-fit:contain}header .brand{flex:0 1 auto;min-width:0}header .ai{padding:.35rem .55rem}header .profile{display:flex}}
+@media(max-width:440px){header .brand div small,header .brand .version,header .ai svg{display:none}header .brand{font-size:1.02rem;gap:.25rem}header .brand img{width:29px;height:29px}header button:not(.brand){min-width:37px}header{gap:2px}}
+@media(max-width:368px){header .brand div{display:none}}
+.savedCounts{display:flex;gap:.5rem;flex-wrap:wrap}.savedCounts button{flex:1 1 auto;white-space:nowrap}.home .legend{max-height:10rem;overflow:auto;scrollbar-width:thin}
+dialog.reader.expanded[open]{display:block!important;padding:0!important;max-height:100dvh!important;overflow:hidden;background:#111;box-shadow:none}
+dialog.reader.expanded>.title,dialog.reader.expanded>iframe,dialog.reader.expanded .pdfActions>button:last-child.primary{display:none!important}
+.reader.expanded .pdfActions{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:3;gap:8px;background:transparent}
+.reader.expanded .pdfActions button{color:#102137;background:transparent;border:0;box-shadow:none;text-shadow:0 0 4px white,0 0 5px white;font-weight:600;padding:.55rem}
+.reader.expanded .pdfActions svg{filter:drop-shadow(0 0 2px white);color:inherit}
+.fullPages{height:100%;width:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;color:white}.fullPages>div{width:100%;background:white}.fullPages canvas{display:block;width:100%;height:auto}
+@media print{body[data-page="1"] main>.tri,body[data-page="1"] .tri>*{max-height:none!important;height:auto;overflow:visible;display:block}}
