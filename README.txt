@@ -1,11 +1,11 @@
-StudyHub v16 | Quick start
+StudyHub v19 | Quick start
 
 1. ZIP extract karo. VS Code me wahi folder open karo jisme index.html hai.
 2. index.html par right-click karke Open with Live Server select karo.
 3. Purane guest records ke liye pehle wala browser, host aur port use karo.
    localhost aur 127.0.0.1 ka browser storage alag hota hai.
 4. Update se pehle purana folder aur study data ka backup rakhna.
-   Settings > Backup & Sync > Export se v16 me saved PDFs aur drawings bhi aati hain.
+   Settings > Backup & Sync > Export se v19 me saved PDFs aur drawings bhi aati hain.
    Drawing ko pehle Save to Notes karo. Restore current records replace karta hai.
 
 Notifications
@@ -87,3 +87,10 @@ Notes
 Writing Pad se saved note ke title par click karke Open as PDF ya Open in Writing Pad chuno.
 Scanned roadmap PDF ke liye OCR text paste karo. PDF modules ke liye Live Server ya HTTPS use karo.
 Firebase configuration original project wali hai. Example rules automatically deploy nahi hoti.
+
+Video ke liye StudyHub player ke neeche Fullscreen dabao. Landscape lock unavailable ho to player rotate hota hai. Exit ke liye X dabao.
+
+v19
+Dashboard shows the daily goal line even when recorded study time exceeds the goal.
+Bars show actual hours. The completion meter stops at 100%. The subject list shows completed and total topics.
+Timer and stopwatch time counts in current totals and the date range CSV. Use Save Session or Stop & save to retain it in history.

@@ -57,8 +57,13 @@ function add(s){
  if(current.group!==chapter){current={subject:current.subject,group:chapter,topics:[]};blocks.push(current)}
  current.topics.push(s)
 }
+const numbered=/^\s*\d+[.)]\s+/
+const serialList=lines.some((line,i)=>numbered.test(line.text??line)&&numbered.test(lines[i+1]?.text??lines[i+1]??''))
 for(let item of lines){
  let original=(item.text??item).trim(),s=clean(original).replace(/\s+/g,' ')
+ if(serialList&&current&&current.subject!=='Unsorted'&&numbered.test(original)&&(!item.h||item.h<=normal*1.18)&&!s.endsWith(':')){
+  add(s);continue
+ }
  if(item.edge&&edges.get(norm(item.text).replace(/\d+$/,''))?.size>1&&!identify(s)&&!s.endsWith(':'))continue
  if(noise(s))continue
  if(!s||/^(?:page\s*)?\d+(?:\s*(?:of|\/)\s*\d+)?$|^(?:subject|category|technology|day|week|module)\s*\||^(?:full[ -]?stack|web development|frontend|backend|mern|developer|study|learning|programming|course|my ).*(?:roadmap|syllabus|study plan)|^(?:roadmap|syllabus|table of contents|topics|front[ -]?end|back[ -]?end)\s*:?$/i.test(s))continue

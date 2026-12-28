@@ -1,0 +1,128 @@
+/* Consistent surfaces and type across study views */
+:root{--edge:color-mix(in srgb,var(--line) 68%,var(--card));--tint:color-mix(in srgb,var(--a) 5%,var(--card));--lift:0 4px 16px #00000015}
+html.light{--lift:0 4px 16px #192e4b0c}
+body{font-family:"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main .panel,dialog .panel{border-color:var(--edge);box-shadow:var(--lift);border-radius:1.05rem}
+main .panel:not(.metric,.focusPanel,.resCard,.project,.kpis .panel){background-image:linear-gradient(138deg,color-mix(in srgb,var(--a) 3%,transparent),transparent 58%)}
+main .title{line-height:1.35;font-weight:600;gap:.54rem;overflow-wrap:anywhere}
+main .title>svg{flex:none}
+main .top h1{letter-spacing:-.028em;line-height:1.22}
+main .top p{line-height:1.45;max-width:66ch}
+main .top{padding-block:.72rem;margin-bottom:.65rem}
+main .top:before{border-radius:1.1rem;opacity:.78}
+main .top.welcome i{font-style:normal}
+main .top.welcome .weather,main .date{background:color-mix(in srgb,var(--nav) 91%,transparent)}
+main .panel .record{padding-block:.78rem;border-color:var(--edge)}
+main .record h3,.resCard h3,.project h3{line-height:1.35;overflow-wrap:anywhere;margin-bottom:.35rem}
+main button,dialog button{transition:background-color .16s,border-color .16s,box-shadow .16s}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.point:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+main .panel .record:hover{background:var(--tint)}
+main :is(.metric,.kpis,.point,.bars,.timeRow,.weekCard,.summary,.ring,.dial){font-variant-numeric:tabular-nums}
+main .metric{gap:.7rem;line-height:1.32;min-height:5.65rem;padding:.84rem;font-size:.92rem}
+main .metric b{margin-bottom:.12rem;line-height:1.14}
+main .metrics{gap:.72rem;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(min(10.3rem,100%),1fr))}
+main .metrics:has(.wide){grid-template-columns:repeat(5,minmax(0,1fr)) minmax(14rem,1.7fr)}
+main .metric .square{flex:none}
+main .metric .track{height:.5rem}
+main .home,main .home>.grid{gap:.95rem}
+main .home .panel{padding:1rem 1.1rem}
+main .home .title{font-size:1.09rem;letter-spacing:-.01em;margin:0 0 .78rem;gap:.48rem;flex-wrap:wrap}
+main .home .title .grow{min-width:6.8rem}
+main .home .kpis>.panel{padding:1rem;gap:.42rem;line-height:1.32;background:linear-gradient(140deg,var(--tint),var(--card));border-color:var(--edge)}
+main .home .kpis>.panel:first-child{gap:1rem}
+main .home .kpis>.panel[data-do]:hover{border-color:var(--a)}
+main .home .kpis .title{margin:0;font-size:1rem}
+main .home .kpis .title .grow{min-width:0}
+main .home .kpis strong{font-size:clamp(1.22rem,1.55vw,1.66rem);overflow-wrap:anywhere}
+main .home .kpis .track{height:.52rem;margin:.32rem 0 0}
+.dimDelta{color:var(--dim)}
+main .track{box-shadow:none}
+main .track>div{border-radius:inherit}
+main .home .legend{width:54%;max-height:14.3rem;padding-right:.6rem;scrollbar-color:var(--line) transparent;scrollbar-gutter:stable}
+.subjectStat{padding:.25rem 0 .62rem}
+.subjectStat .flex{display:grid;grid-template-columns:1fr auto 3.2em;align-items:center;gap:.5rem;font-size:.9rem}
+.subjectStat .grow{overflow-wrap:anywhere;line-height:1.3}
+.subjectStat b{text-align:right}
+.subjectStat .track{margin-top:.4rem;height:.38rem}
+main .plot{height:10.3rem;margin-top:1.45rem;margin-bottom:2.2rem}
+main .chartCaption{margin:.45rem 0;color:var(--dim)}
+main .guide{opacity:.68}
+main .point .bar9{max-width:3.2rem;left:50%;transform:translateX(-50%);border-radius:.52rem .52rem 0 0}
+main .point:is(:focus,:hover) .bar9{filter:brightness(1.1)}
+main .point b{white-space:nowrap;pointer-events:none}
+main .goalLine{z-index:1;pointer-events:none}
+main .timeRow{min-height:2rem}
+main .timeRows{gap:.58rem}
+main .home .mid>.panel{padding-block:1rem}
+main .home .low .compact{min-height:3.3rem}
+main .home .actions button{gap:.56rem;min-height:5.75rem}
+main .resCard,main .project{border-color:var(--edge)}
+main .resCard:hover,main .project:hover{border-color:var(--a)}
+main .planner .bars button{height:11.5rem;gap:.45rem}
+main .planner .bars button i{max-width:3.75rem}
+main .planner .bars small{font-variant-numeric:tabular-nums}
+main .panel .summary{gap:.65rem}
+main .summary>div{border-radius:.76rem;padding:.76rem;background:var(--tint)}
+main .summary h2{margin:.4rem 0 0}
+main .topicRows>.searchable{min-height:4.6rem}
+@media(min-width:951px){
+ main .metrics:has(>.metric:nth-child(9)){grid-template-columns:repeat(4,minmax(0,1fr)) minmax(14rem,1.4fr)}
+ main .metrics:has(>.metric:nth-child(9))>.wide{grid-column:5;grid-row:1/3;flex-direction:column;text-align:center;justify-content:center}
+ main .metrics:has(>.metric:nth-child(9))>.wide .grow{width:95%;flex:none}
+}
+@media(min-width:951px) and (max-width:1200px){
+ main .metrics:has(.wide):not(:has(>.metric:nth-child(9))){grid-template-columns:repeat(3,minmax(0,1fr))}
+ main .home .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+ main .home .kpis>.panel:first-child{grid-column:1/-1}
+}
+@media(max-width:950px){
+ main .metrics,main .metrics:has(.wide){grid-template-columns:repeat(3,minmax(0,1fr))}
+ main .metrics>.wide{grid-column:auto}
+ main .metrics:has(>.metric:nth-child(9))>.wide{grid-column:auto}
+ main .home .panel{padding:.88rem}
+}
+@media(max-width:680px){
+ main .metrics,main .metrics:has(.wide){grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+ main .metric{gap:.52rem;padding:.7rem;min-height:5.25rem}
+ main .metrics:has(>.metric:nth-child(9))>.wide,main .metrics>.wide,main .metrics:not(:has(.wide))>.metric:last-child:nth-child(odd){grid-column:1/-1}
+ main .metrics:has(>.wide:nth-child(6))>.metric:nth-child(5){grid-column:1/-1}
+ main .metrics:has(>.wide:nth-child(6))>.metric:nth-child(5)>div:last-child{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;flex:1}
+ main .metrics:has(>.wide:nth-child(6))>.metric:nth-child(5){min-height:3.8rem;padding-block:.45rem}
+ main .home,main .home>.grid{gap:.75rem}
+ main .home .kpis>.panel{padding:.76rem;gap:.34rem}
+ main .home .overview .title .tabs{width:100%;display:flex;gap:.33rem}
+ main .home .overview .tabs button{flex:1;white-space:nowrap;padding:.54rem .2rem;font-size:.84rem}
+ main .home .overview .title .grow{min-width:60%}
+ main .home .legend{max-height:13rem;width:58%;padding-right:.32rem}
+ .subjectStat .flex{gap:.25rem;font-size:.85rem}
+ main .home .overview .ring{max-width:7.25rem}
+ main .plot{height:9rem;margin-left:2.95rem}
+ main .plot .point>span{font-size:.77rem}
+ main .plot .guide span{font-size:.69rem}
+ main .planner .bars button small{font-size:.75rem}
+ main .timeRow{min-height:1.75rem}
+ main .top.welcome h1{font-size:1.29rem}
+ main .top.welcome p{font-size:.82rem}
+ main .top.welcome{padding-inline:.32rem}
+ main .home .actions button{min-height:4.9rem}
+}
+@media(max-width:365px){
+ main .home .panel{padding:.68rem}
+ main .home .overview .ring{max-width:6.25rem}
+ main .home .overview .tabs button{font-size:.75rem}
+ main .metric .square{width:2rem;height:2rem}
+ main .metric{padding:.52rem}
+}
+@media(prefers-reduced-motion:reduce){main *,dialog *{transition:none!important;scroll-behavior:auto!important}}
+main .home .footer>.flex{display:grid;grid-template-columns:1.3fr repeat(4,1fr) auto;gap:.8rem}
+main .home .footer .flex>.flex{padding:0;border:none}
+main .home .footer button{box-shadow:none}
+main .home .kpis .ring b{font-size:1.39rem;letter-spacing:-.04em}
+main details[hidden]{display:none!important}
+@media(max-width:1200px){
+ main .home .footer>.flex{grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+}
+@media(max-width:680px){
+ main .home .footer>.flex{grid-template-columns:repeat(2,minmax(0,1fr))}
+ main .home .footer>.flex>:is(:first-child,:last-child){grid-column:1/-1}
+}
