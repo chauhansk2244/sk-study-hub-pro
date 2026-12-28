@@ -1749,7 +1749,7 @@ function editProfile(){
 
 function createInbox(){
  const names={study:'Daily study reminder',tasks:'Task reminders',revision:'Revision reminders',timer:'Timer complete',goal:'Daily goal reached',weekly:'Weekly report',sound:'Notification sound'}
- const icons={study:'BookOpen',tasks:'ListChecks',revision:'RotateCw',goal:'Trophy',timer:'Timer',weekly:'ChartColumnIncreasing',test:'Bell'}
+ const icons={study:'BookOpen',tasks:'ListChecks',revision:'RotateCw',goal:'Trophy',timer:'Timer',weekly:'ChartColumnIncreasing',test:'Bell',admin:'Bell'}
  const key=()=>dataKey+'.inbox16',stamp=n=>new Date(n).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})
  let scope,state,p,items,tab=0,soon=[],schedule=[],error='',registration,lastPlan='',pending=Promise.resolve()
  const server=$('meta[name=study-push]')?.content
@@ -1764,9 +1764,12 @@ function createInbox(){
   if(scope!==key())return
   try{localStorage.setItem(scope,JSON.stringify(state))}catch{toast('Browser storage full. Could not save reminders.')}
  }
- const unread=()=>items.filter(x=>!x.read).length
+ const feed=()=>window.studyHubFeed
+ const combined=()=>[...items,...(feed()?.rows()||[])].sort((a,b)=>b.time-a.time)
+ const unread=()=>combined().filter(x=>!x.read).length
+ window.addEventListener('studyhub-inbox',()=>{if(items){badge();draw()}})
  function badge(){
-  const count=D.alerts?unread():0,el=$('header .bubble')
+  const count=D.alerts?unread():(feed()?.rows()||[]).filter(x=>!x.read).length,el=$('header .bubble')
   if(!el)return
   el.textContent=count>99?'99+':count;el.hidden=!count
   el.parentNode.setAttribute('aria-label','Notifications · '+count+' unread')
@@ -1837,21 +1840,22 @@ function createInbox(){
 
  function draw(){
   let list=$('dialog[open] #noticeList');if(!list)return
-  let planned=tab===2,rows=planned?soon:items.filter(x=>!tab||!x.read)
-  $('#noticeCount').textContent=D.alerts?unread()+' unread':'Reminders off'
+  let planned=tab===2,rows=planned?soon:combined().filter(x=>!tab||!x.read)
+  $('#noticeCount').textContent=unread()+' unread'+(D.alerts?'':' · Reminders off')
   $('#noticeFilters').innerHTML=tabs(['All','Unread','Upcoming'],['All','Unread','Upcoming'][tab],'noticeTab')
-  $('#noticeActions').innerHTML=planned?'<small>Upcoming reminders in local time</small>':(unread()?B('Mark all read','noticeReadAll','plain cyan','CheckCheck'):'')+(items.length?B('Clear all','noticeClear','plain red','Trash2'):'')
+  $('#noticeActions').innerHTML=planned?'<small>Upcoming reminders in local time</small>':(unread()?B('Mark all read','noticeReadAll','plain cyan','CheckCheck'):'')+(combined().length?B('Clear all','noticeClear','plain red','Trash2'):'')
+  $('#adminError').textContent=feed()?.error()||''
   list.innerHTML=rows.map((x,i)=>`<article class="noticeRow ${!planned&&!x.read?'unseen':''}">
    <button type="button" class="noticeBody plain" data-do="${planned?'noticePlan:'+i:'noticeOpen:'+x.id}">
    <span class="noticeIcon ${x.type}">${icon(icons[x.type])}</span>
-   <span><b>${esc(x.title)}</b><span>${esc(x.text)}</span><small>${x.due?'Due '+esc(x.due):stamp(x.time)}</small></span></button>
+   <span style="min-width:0">${x.source?`<small class="cyan">${esc(x.source)}</small>`:''}<b>${esc(x.title)}</b><span style="white-space:pre-wrap">${esc(x.text)}</span><small>${x.due?'Due '+esc(x.due):stamp(x.time)}</small></span></button>
    ${planned?'':`<div><button class="plain" aria-label="Mark ${x.read?'unread':'read'}" data-do="noticeRead:${x.id}">${icon(x.read?'Mail':'MailOpen')}</button><button class="plain" aria-label="Delete notification" data-do="noticeDelete:${x.id}">${icon('Trash2')}</button></div>`}</article>`).join('')||
    `<div class="noticeEmpty">${icon('Bell')}<b>${planned?'No upcoming reminders':tab?'All caught up':'No notifications yet'}</b><small>${planned?'Add a task or revision with a date and time.':'Your history is saved in this browser.'}</small></div>`
  }
  function open(keep=false){
   if(!keep)tab=0
   scan()
-  modal('Notifications',`<div class="noticePanel"><div class="flex between"><b id="noticeCount"></b>${B('Settings','noticeSettings','pill','Settings')}</div><div id="noticeFilters"></div><div class="flex between" id="noticeActions"></div><div id="noticeList"></div></div>`)
+  modal('Notifications',`<div class="noticePanel"><div class="flex between"><b id="noticeCount"></b>${B('Settings','noticeSettings','pill','Settings')}</div><div id="noticeFilters"></div><div class="flex between" id="noticeActions"></div><small role="status" id="adminError"></small><div id="noticeList"></div>${B('Feedback & device alerts','noticeFeedback','plain cyan')}</div>`)
   draw()
  }
  function preferences(){
@@ -1885,6 +1889,14 @@ function createInbox(){
   if(a==='noticeSettings'){go(11);filter='Notifications';render();return}
   if(a==='noticeTab'){tab=+k;draw();return}
   if(a==='noticePlan')return goTo(soon[+k])
+  if(a==='noticeFeedback'){if(feed())feed().settings();else toast('Please reload StudyHub.');return}
+  if(k?.startsWith('admin-')){
+   if(a==='noticeOpen')feed()?.change('read',k)
+   if(a==='noticeRead')feed()?.change('toggle',k)
+   if(a==='noticeDelete')feed()?.change('hide',k)
+   return
+  }
+  if(a==='noticeReadAll')feed()?.change('read')
   let x=items.find(t=>t.id===k)
   if(a==='noticeOpen')return goTo(x)
   if(a==='noticeReadAll')items.forEach(x=>x.read=true)
@@ -1892,7 +1904,7 @@ function createInbox(){
   if(a==='noticeDelete')items.splice(items.indexOf(x),x?1:0)
   if(a==='noticeClear')return modal('Clear notification history?',`<p>Your tasks, revisions and study records will stay.</p><div class="dialogActions">${B('Cancel','noticeBack')+B('Clear all','noticeConfirm','danger')}</div>`)
   if(a==='noticeBack')return open(true)
-  if(a==='noticeConfirm'){items.length=0;write();return open(true)}
+  if(a==='noticeConfirm'){feed()?.change('hide');items.length=0;write();return open(true)}
   if(a==='noticeTest'){unlock();scan({type:'test',code:'test|'+uid(),title:'Test notification',text:'Your StudyHub reminders are working.'});return}
   if(a==='noticeDevice'||a==='noticePushOn'||a==='noticePushOff')return deviceAction(a)
   write();badge();draw()
