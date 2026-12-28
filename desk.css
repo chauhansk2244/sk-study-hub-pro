@@ -41,3 +41,28 @@ dialog.reader.expanded>.title,dialog.reader.expanded>iframe,dialog.reader.expand
 .reader.expanded .pdfActions svg{filter:drop-shadow(0 0 2px white);color:inherit}
 .fullPages{height:100%;width:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;color:white}.fullPages>div{width:100%;background:white}.fullPages canvas{display:block;width:100%;height:auto}
 @media print{body[data-page="1"] main>.tri,body[data-page="1"] .tri>*{max-height:none!important;height:auto;overflow:visible;display:block}}
+
+html,body,body *{scrollbar-width:none!important}
+*::-webkit-scrollbar{display:none!important;width:0;height:0}
+.focusPanel button:disabled{opacity:.48;cursor:not-allowed}
+.home .kpis .panel:not(:first-child) .track{height:.38rem;margin:0}
+.home .road .grow,.welcome .grow,.home .legend{min-width:0;overflow-wrap:anywhere}
+.home .legend .flex{flex-wrap:wrap}
+@media(max-width:1100px){
+.top.welcome{display:grid;grid-template-columns:minmax(0,1fr) minmax(8rem,39%);gap:.5rem;align-items:center}
+.top.welcome .welcomeTools{width:100%;justify-content:flex-end;align-items:flex-end;flex-direction:column;gap:.25rem}
+.top.welcome .weather{max-width:100%;padding:.4rem .6rem;border-radius:1rem}
+.top.welcome .weather div{flex-direction:column;gap:.1rem;align-items:flex-start;min-width:0}
+.top.welcome .weather small{white-space:normal;overflow-wrap:anywhere;text-align:left}
+.top.welcome .date{align-self:flex-end;margin:0;font-size:.85rem;white-space:normal}
+}
+@media(max-width:600px){
+.top.welcome .date{display:none}
+.top.welcome h1{font-size:1.38rem;white-space:normal}
+.top.welcome .weather{gap:.3rem}
+.top.welcome .weather svg{flex:none;width:1.35rem}
+.home .chart{height:9rem}
+.home .mid .chart{height:7rem}
+.home .overview .ring{max-width:6rem}
+.home .overview .ring b{font-size:1.32rem}
+}

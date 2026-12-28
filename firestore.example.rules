@@ -1,4 +1,4 @@
-// Merge these user paths with existing rules. Review any broader access first.
+// Review existing permissions before merging.
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
