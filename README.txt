@@ -1,11 +1,11 @@
-StudyHub v19 | Quick start
+StudyHub v23 | Quick start
 
 1. ZIP extract karo. VS Code me wahi folder open karo jisme index.html hai.
 2. index.html par right-click karke Open with Live Server select karo.
 3. Purane guest records ke liye pehle wala browser, host aur port use karo.
    localhost aur 127.0.0.1 ka browser storage alag hota hai.
 4. Update se pehle purana folder aur study data ka backup rakhna.
-   Settings > Backup & Sync > Export se v19 me saved PDFs aur drawings bhi aati hain.
+   Settings > Backup & Sync > Export se v21 me saved PDFs aur drawings bhi aati hain.
    Drawing ko pehle Save to Notes karo. Restore current records replace karta hai.
 
 Notifications
@@ -47,8 +47,8 @@ bhi dikhata hai. Timer aur Stopwatch ka time alag rehta hai. Doosra start karne 
 Reset stopwatch se sirf uska unsaved time hatega. Saved sessions par asar nahi padega.
 Clock tab me 12 hour ya 24 hour select karo. Browser ye setting yaad rakhega.
 Tab close ya reload hone par timer pause hoga. Background me running timer ka elapsed time count hota hai.
-Break ya phone lock karne se pehle Pause dabao. 24 hours se zyada interruption ya
-clock peeche jaane par session pause hoga. Clock aur alarm device ka local time use karte hain. Alarm ke liye
+Break ya phone lock karne se pehle Pause dabao. 24 hours se zyada interruption par
+session pause hoga. Clock aur alarm device ka local time use karte hain. Alarm ke liye
 tab khula aur sound enabled rakho. Sleep ya background restrictions se delay ho sakta hai.
 
 Mobile aur tablet
@@ -57,7 +57,7 @@ Sun ya moon se light aur dark mode badlo. Settings > Theme me Chart bars, Progre
 Chart lines aur Track ka color change karke Apply Theme dabao.
 
 Dashboard
-Study Time Analytics aaj ke 4 time slots ka alag time dikhata hai. Morning me 2 hours aur
+Study Time Analytics selected din ke 4 time slots ka alag time dikhata hai. Morning me 2 hours aur
 afternoon me 2 hours padhne par total 4 hours hai. Agar goal 8 hours hai to har bar 25%
 aur daily goal 50% dikhega. Manual entry ka time selected start hour me count hota hai.
 Timer ka session poora hona aur daily goal poora hona alag hai.
@@ -94,3 +94,74 @@ v19
 Dashboard shows the daily goal line even when recorded study time exceeds the goal.
 Bars show actual hours. The completion meter stops at 100%. The subject list shows completed and total topics.
 Timer and stopwatch time counts in current totals and the date range CSV. Use Save Session or Stop & save to retain it in history.
+
+v21
+Dashboard me Progress date se saved din dekho. Kal ki history hai to aaj ka pehla timer,
+stopwatch ya manual study entry aane tak kal ka progress dikhega. Notes, quick actions,
+upcoming tasks aur weather live rahenge. Purane sessions se study time milta hai.
+Subject, goal aur task snapshots is version se save hote hain. Snapshot ke bina purani
+date par subject aur task figures current hain. Timer reset unsaved time discard karta hai.
+Daily history ko full backup me include kiya hai. Storage clear karne se pehle backup lo.
+
+Notes > New Note me subject aur optional topic choose karo. New Folder se syllabus
+subject ya custom folder banao. Star se item Bookmarks me milega. Original delete
+karne se linked bookmark bhi hatega. Bookmark hatane se original delete nahi hota.
+Quiz > Browse syllabus > topics choose karo > OK. Select all bhi available hai.
+
+AI Assistant uses Puter.js and openai/gpt-oss-20b. Open the site over HTTPS or localhost.
+Allow sign-in popups for Puter. Sending a question shares it and up to six prior online
+messages from that conversation with the service. Check your Puter account allowance
+and charges. New chat starts without previous context. Basic offline answers are labeled.
+This ZIP contains the website. Keep your existing Firebase settings and push server.
+
+v22 | Weekly dashboard and chat
+Study Overview > 7 Days now uses a calendar week. Default Sun–Sat. Use Mon–Sun
+to match Analytics. Choose History to review another week. Your local calendar
+controls midnight. Prior-day timer minutes are retained even if you reset today.
+Use Save Session or Stop & save for today's time. Reset discards unsaved time today.
+Deleted data needs an older backup or a manual entry. Use the same site and account.
+
+Weather > Use current location needs permission and HTTPS or localhost.
+The location name uses Photon and BigDataCloud. Nearby names are suggestions.
+Pick your village or enter it and use Save village if GPS is approximate.
+The name is a local label. It does not move the GPS point. Search to change the point.
+
+Chat examples
+  Kal kitna time padha tha?
+  Mere pending tasks dikhao
+  HTML subject me ID name ka topic add kar de
+  HTML me kal 5 pm 45 min practice task add kar do
+  Add subject CSS
+  CSS me Flexbox note add kar do
+  CSS me Flexbox revision add kar do
+Review and press Add. Local commands work without Puter and can be reworded.
+If wording is unclear, edit the form before saving. Use YYYY-MM-DD for dates.
+Share dashboard summary is optional for online advice. It includes 7 daily totals,
+monthly study minutes, streak, goal, up to 50 subject names and completion counts,
+20 pending task titles and times, and collection counts. Private entries are not
+used to execute commands. Signed-in records including chats may sync to Firebase.
+
+Paperclip accepts one photo, PDF or browser-readable video per message, up to 100 MB.
+Images are resized. PDFs use extracted text (40 pages, 48,000 characters max)
+and up to 6 low-text pages as images. Video uses up to 8 frames without audio.
+Images use GPT-4.1 Mini through Puter. Text uses GPT-OSS 20B. Only attach material
+you want processed online. Attachment contents are not saved as chat files. Send
+the file again for another analysis. Sign-in and provider charges may apply.
+
+v23 | Chat commands and voice
+Try "HTML me ye topics add kar do: ID, Class aur Forms" or paste a numbered list.
+Use Shift + Enter for a new line and Enter to send. Put a name in double quotes
+to keep "Input and Output" as one topic. If the previous assistant reply has a
+numbered or bulleted list, try "HTML me ye topics add kar". Always check the
+subject and editable preview. One line creates one topic. Existing names in that
+subject and repeated lines are skipped. Without clear names, fill the empty field.
+Earlier incorrect topic names can be edited in Syllabus.
+
+Use HTTPS or localhost. Select Hindi or English IN, tap the microphone, allow
+access, speak, check the transcript and press Send. Auto-send is optional. With
+Auto-send, a pause ends a spoken turn and sends the transcript if the composer
+was empty, no file was selected and dashboard sharing was off. Saving topics
+and tasks still requires Add. Tap a reply's speaker button to hear it or Stop
+to interrupt it. Escape stops listening and playback. Voice replies apply to
+spoken prompts. Your browser may send audio to its speech service. Voice quality
+and availability depend on your device, language, internet and browser.
