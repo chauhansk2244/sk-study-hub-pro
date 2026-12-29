@@ -1,4 +1,4 @@
-StudyHub v23 | Quick start
+StudyHub v30 | Quick start
 
 1. ZIP extract karo. VS Code me wahi folder open karo jisme index.html hai.
 2. index.html par right-click karke Open with Live Server select karo.
@@ -7,6 +7,87 @@ StudyHub v23 | Quick start
 4. Update se pehle purana folder aur study data ka backup rakhna.
    Settings > Backup & Sync > Export se v21 me saved PDFs aur drawings bhi aati hain.
    Drawing ko pehle Save to Notes karo. Restore current records replace karta hai.
+
+v30 | Analytics
+Analytics shows one card for each week with recorded study time or completed
+tasks or revisions. The latest six appear first. Show older weeks loads more.
+The seven chart columns follow Dashboard's week-start setting. Tap a day to
+see the four time slots. The main bar uses that day's saved goal or a 24h
+scale when no goal was set. Older days without a goal snapshot use the
+current goal. Live timer sessions remain provisional until saved.
+Completion counts use recorded changes to Completed, at most once per item
+per day. Undoing that day’s completion removes it from the count. A due date
+alone is not evidence of completion. Old records without dated completion
+history cannot be assigned to a day. The details view still shows record dates.
+
+v29 | Phone, tablet and laptop voice setup
+
+Laptop
+Open the full folder using Live Server. Use http://localhost:5500 or
+http://127.0.0.1:5500 with your usual path and port. Allow mic and sound.
+Open AI Assistant > Settings. Turn on Voice replies and try Preview.
+If it says Playing but you hear nothing, enable Compatibility player and try
+Preview again. Check the tab mute button, Windows volume mixer and sound output.
+If a browser blocks playback, tap Play reply. You can also tap a reply's speaker.
+
+Phone or tablet on http://192.168...:5500
+Direct browser mic access is blocked on a plain HTTP LAN address.
+The mic no longer opens the keyboard. To use keyboard dictation, tap the text box,
+dictate, review and tap Send. Dictation depends on the keyboard and OS.
+The page cannot turn on your keyboard mic automatically.
+
+Direct mic on mobile
+Use a trusted HTTPS deployment with mic permission and a compatible browser.
+For Android you can also keep Live Server running on your laptop via USB:
+1. Use only your trusted laptop. Connect Android by USB, enable USB debugging
+   in developer options and approve the connection to your computer.
+2. In laptop Chrome open chrome://inspect/#devices and enable Discover USB devices.
+3. Click Port forwarding. Set device port 5500 and address localhost:5500.
+   Enable port forwarding and click Done. Use your actual Live Server port.
+4. Open http://localhost:5500 on Android Chrome, keeping the same path after
+   the port as on your laptop. Allow Microphone. Disable debugging when done.
+   Changing host or port changes local storage. Back up guest data first.
+Chrome guide: https://developer.chrome.com/docs/devtools/remote-debugging/local-server/
+Mic access: https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia
+
+v27 | Assistant and dashboard
+Serve the complete folder via Live Server on localhost or HTTPS. Allow sound and microphone.
+The four built-in synthetic voices run locally. Keep voice-worker.js and vendor/espeak.
+The first use loads a roughly 18 MB speech engine. Asha is the new default. In AI settings,
+select a sample, adjust the rate, turn reading typed replies off or enable Auto-send.
+Auto-send defaults to on for completed voice-only questions. Disable Auto-send
+to review first. Drafts, attachments and dashboard sharing need manual Send.
+Browser recognition may need internet. If unavailable, sign in and optionally switch on
+Gemini microphone to send short audio clips to Gemini. Tap Stop or pause for 3 seconds with Auto-send on.
+The date under the greeting selects the progress day, including saved days.
+
+Bundled eSpeak NG 1.0.2 npm distribution (unmodified). See vendor/espeak/LICENSE
+and vendor/espeak/README.md for the license and build instructions.
+Source: https://github.com/ianmarmour/espeak-ng.js and https://github.com/espeak-ng/espeak-ng
+
+v26 | One StudyHub login
+Navbar ke Profile se Log in karo. AI automatically wahi account use karega. Voice select karte hi demo bajega. Online voice unavailable ho to built-in voice chalegi.
+Ek jagah sign in ya log out karne par Dashboard aur AI ka session saath badlega.
+Guest mode me local commands, saved guest progress aur Device voice available hain.
+Guest data aur signed-in user ka data alag hai. Login ke baad file dobara attach karo.
+AI service ke liye website owner ko neeche ka setup sirf ek baar karna hai.
+
+Owner setup • Firebase project studyhub-7c95b
+1. https://console.firebase.google.com/project/studyhub-7c95b/overview kholo.
+   Existing Authentication > Email/Password aur authorized domains check karo.
+2. AI Services > AI Logic > Get started > Gemini Developer API select karo.
+   Setup complete karo. Gemini API key HTML ya app.js me paste mat karo.
+3. AI Logic > Settings me Enforce authenticated-users mode ko Enforced karo.
+   This protects the service beyond the UI login check. Check quotas, billing
+   and model availability before going live. For a public deployment configure
+   Firebase App Check for your own domain before enforcing App Check.
+4. Same hosting origin par poora folder upload karo, including vendor/. Publish
+   karne se pehle real test account se online chat aur voice preview check karo.
+   Models used here are gemini-3.5-flash-lite and gemini-3.8-flash-tts.
+   Free quotas and service availability depend on your project.
+   The website does not need a separate AI account for visitors.
+   https://firebase.google.com/docs/ai-logic/get-started?api=dev
+   https://firebase.google.com/docs/ai-logic/auth-mode?api=dev
 
 Notifications
 Bell me All, Unread aur Upcoming dekho. Task ya revision par tap karne se uski entry khulegi.
@@ -108,10 +189,9 @@ subject ya custom folder banao. Star se item Bookmarks me milega. Original delet
 karne se linked bookmark bhi hatega. Bookmark hatane se original delete nahi hota.
 Quiz > Browse syllabus > topics choose karo > OK. Select all bhi available hai.
 
-AI Assistant uses Puter.js and openai/gpt-oss-20b. Open the site over HTTPS or localhost.
-Allow sign-in popups for Puter. Sending a question shares it and up to six prior online
-messages from that conversation with the service. Check your Puter account allowance
-and charges. New chat starts without previous context. Basic offline answers are labeled.
+AI Assistant uses the same Firebase Authentication session as the Dashboard.
+Online chat uses Gemini via Firebase AI Logic. Prompts, selected attachments and
+up to six previous online messages may be sent. Start a new chat to reset context.
 This ZIP contains the website. Keep your existing Firebase settings and push server.
 
 v22 | Weekly dashboard and chat
@@ -134,7 +214,7 @@ Chat examples
   Add subject CSS
   CSS me Flexbox note add kar do
   CSS me Flexbox revision add kar do
-Review and press Add. Local commands work without Puter and can be reworded.
+Review and press Add. Local commands work without online AI and can be reworded.
 If wording is unclear, edit the form before saving. Use YYYY-MM-DD for dates.
 Share dashboard summary is optional for online advice. It includes 7 daily totals,
 monthly study minutes, streak, goal, up to 50 subject names and completion counts,
@@ -144,7 +224,7 @@ used to execute commands. Signed-in records including chats may sync to Firebase
 Paperclip accepts one photo, PDF or browser-readable video per message, up to 100 MB.
 Images are resized. PDFs use extracted text (40 pages, 48,000 characters max)
 and up to 6 low-text pages as images. Video uses up to 8 frames without audio.
-Images use GPT-4.1 Mini through Puter. Text uses GPT-OSS 20B. Only attach material
+Images and text use Gemini. Only attach material
 you want processed online. Attachment contents are not saved as chat files. Send
 the file again for another analysis. Sign-in and provider charges may apply.
 
@@ -165,3 +245,23 @@ and tasks still requires Add. Tap a reply's speaker button to hear it or Stop
 to interrupt it. Escape stops listening and playback. Voice replies apply to
 spoken prompts. Your browser may send audio to its speech service. Voice quality
 and availability depend on your device, language, internet and browser.
+
+v24 | Chat, voice settings and layout
+AI Assistant > Settings (gear) or Settings > AI Assistant. Device is the default
+voice. Preview Kore, Puck and Aoede, adjust speed and choose Hindi or English.
+These three online voices use Gemini via Firebase AI Logic. Choosing one sends text for
+speech playback to those services. Previews can also count against your quota.
+Use Device to keep the browser's default speech option. Mic and voice availability
+depend on browser and device. Use HTTPS or localhost and allow microphone access.
+
+Use History to search, reopen, rename or delete a conversation. Replies have
+copy and speaker buttons. On small screens the plus button starts a new chat.
+History actions and real account sync are separate. Back up before updating.
+
+The date on the mobile/tablet dashboard shows the selected progress day in
+DD/MM/YY. Yesterday remains selected until the first study session if applicable.
+On desktop click the progress history label below your name to change the day.
+Syllabus chapters scroll inside a capped area on screens up to 1024 CSS pixels.
+Phone menu placement follows the menu button as the top logo moves. Reduced
+motion preferences are respected. Upload studio.css and art/cap-clean.png with
+the other files. Keep the same account, browser and origin for existing data.
