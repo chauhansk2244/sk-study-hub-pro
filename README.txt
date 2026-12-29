@@ -15,6 +15,20 @@ original design. The day/night control works within each style.
 Weather banners follow the district clock and rotate by day and section.
 Haze is an estimate based on the provider and available visibility data.
 
+GitHub Pages
+
+ZIP extract karo aur saari files ek saath repository ke root me upload karo.
+index.html seedhe root me rakho. File names aur capital letters same rehne do.
+Pehle se host ki hui copy update karte samay naye HTML, JS, CSS aur assets
+ek saath update karo. GitHub Pages ke publishing source me root select karo.
+Is copy ke liye build ya npm install ki zaroorat nahi hai.
+Personal records, login state aur uploaded PDFs is source ZIP ka hissa nahi hain.
+Naye domain par login ya backup restore karna pad sakta hai.
+
+Local checks (Node.js)
+  node test-functional.cjs
+  node test-progress.cjs
+
 Quick start
 
 1. ZIP extract karo. VS Code me wahi folder open karo jisme index.html hai.
@@ -69,7 +83,7 @@ Mic access: https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUse
 
 v27 | Assistant and dashboard
 Serve the complete folder via Live Server on localhost or HTTPS. Allow sound and microphone.
-The four built-in synthetic voices run locally. Keep voice-worker.js and vendor/espeak.
+The four built-in synthetic voices run locally. Keep voice-worker.js, espeak-ng.js and espeak-ng.wasm.
 The first use loads a roughly 18 MB speech engine. Asha is the new default. In AI settings,
 select a sample, adjust the rate, turn reading typed replies off or enable Auto-send.
 Auto-send defaults to on for completed voice-only questions. Disable Auto-send
@@ -78,8 +92,8 @@ Browser recognition may need internet. If unavailable, sign in and optionally sw
 Gemini microphone to send short audio clips to Gemini. Tap Stop or pause for 3 seconds with Auto-send on.
 The date under the greeting selects the progress day, including saved days.
 
-Bundled eSpeak NG 1.0.2 npm distribution (unmodified). See vendor/espeak/LICENSE
-and vendor/espeak/README.md for the license and build instructions.
+Bundled eSpeak NG 1.0.2 npm distribution (unmodified). See espeak-LICENSE.txt
+and espeak-README.md for the license and build instructions.
 Source: https://github.com/ianmarmour/espeak-ng.js and https://github.com/espeak-ng/espeak-ng
 
 v26 | One StudyHub login
@@ -98,7 +112,7 @@ Owner setup • Firebase project studyhub-7c95b
    This protects the service beyond the UI login check. Check quotas, billing
    and model availability before going live. For a public deployment configure
    Firebase App Check for your own domain before enforcing App Check.
-4. Same hosting origin par poora folder upload karo, including vendor/. Publish
+4. Same hosting origin par poora folder upload karo, including shared.js and the voice files. Publish
    karne se pehle real test account se online chat aur voice preview check karo.
    Models used here are gemini-3.5-flash-lite and gemini-3.8-flash-tts.
    Free quotas and service availability depend on your project.
@@ -280,5 +294,5 @@ DD/MM/YY. Yesterday remains selected until the first study session if applicable
 On desktop click the progress history label below your name to change the day.
 Syllabus chapters scroll inside a capped area on screens up to 1024 CSS pixels.
 Phone menu placement follows the menu button as the top logo moves. Reduced
-motion preferences are respected. Upload studio.css and art/cap-clean.png with
+motion preferences are respected. Upload studio.css and cap-clean.png with
 the other files. Keep the same account, browser and origin for existing data.

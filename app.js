@@ -419,11 +419,11 @@ const positions=keep&&panels().map(e=>e.scrollTop),query=keep&&$('#local')?.valu
 const opened=keep&&new Map(all('main details').map(e=>[e.querySelector('summary').firstChild.textContent,e.open]))
 document.body.dataset.page=page;
 theme();let light=appearance.light,art=light?'-light':'',pending=D.tasks.filter(x=>x.status!='Completed').length
-$('header').innerHTML=plain('Menu','menu').replace('plain','plain mobile')+`<button class="plain brand" data-do="go:0"><img alt="" src="art/cap-clean.png"><div>StudyHub <span class="cyan">Pro</span> <span class="version">3.0</span><small>Learn · Plan · Track · Grow</small></div></button><div class="flex search">${icon('Search')}<input id="search" aria-label="Search StudyHub" placeholder="Search syllabus, notes, tasks…"><kbd>Ctrl + K</kbd></div>`+B('AI','go:9','ai end','Sparkles')+`<button class="plain" style="position:relative" data-do="alerts" aria-label="Notifications">${icon('Bell')}<span class="bubble" hidden></span></button>`+B('','mode','yellow',light?'Moon':'Sun').replace(/aria-label="[^"]*"/,'aria-label="'+(light?'Use dark theme':'Use light theme')+'"')+`<button class="profile" data-do="profile"></button>`
+$('header').innerHTML=plain('Menu','menu').replace('plain','plain mobile')+`<button class="plain brand" data-do="go:0"><img alt="" src="cap-clean.png"><div>StudyHub <span class="cyan">Pro</span> <span class="version">3.0</span><small>Learn · Plan · Track · Grow</small></div></button><div class="flex search">${icon('Search')}<input id="search" aria-label="Search StudyHub" placeholder="Search syllabus, notes, tasks…"><kbd>Ctrl + K</kbd></div>`+B('AI','go:9','ai end','Sparkles')+`<button class="plain" style="position:relative" data-do="alerts" aria-label="Notifications">${icon('Bell')}<span class="bubble" hidden></span></button>`+B('','mode','yellow',light?'Moon':'Sun').replace(/aria-label="[^"]*"/,'aria-label="'+(light?'Use dark theme':'Use light theme')+'"')+`<button class="profile" data-do="profile"></button>`
 if(page||navigation.canBack)$('header .brand').insertAdjacentHTML('afterend',navigation.button())
 inbox.scan();placeBrand();paintProfile();$('.profile').title=syncLabel
 $('aside').className='';menuPosition()
-$('aside').innerHTML='<nav class="menuScroll" aria-label="Study pages">'+[0,1,2,14,3,12,13,4,5,6,7,8,9,10,11].map(i=>B(names[i],'go:'+i,'nav '+(i==page?'active':''),glyph[i]).replace('</button>',i==3?'<span class="badge">'+pending+'</span></button>':'</button>')).join('')+`</nav><img class="cardart" alt="StudyHub Learn Practice Grow" src="art/card${art}.webp">`
+$('aside').innerHTML='<nav class="menuScroll" aria-label="Study pages">'+[0,1,2,14,3,12,13,4,5,6,7,8,9,10,11].map(i=>B(names[i],'go:'+i,'nav '+(i==page?'active':''),glyph[i]).replace('</button>',i==3?'<span class="badge">'+pending+'</span></button>':'</button>')).join('')+`</nav><img class="cardart" alt="StudyHub Learn Practice Grow" src="card${art}.webp">`
 $('.menuScroll .active')?.setAttribute('aria-current','page')
 keepMenuPosition()
 $('main').innerHTML=[dashboard,syllabus,library,library,library,quizzes,resources,projects,analytics,assistant,library,settings,timer,calendarPage,padPage][page]()
@@ -1013,8 +1013,8 @@ async function read(file){
  let n=++job,task;reading=true;$('#roadAdd').disabled=true;$('#regroup').disabled=true;status.textContent='Reading PDF…';warnings='';source.value='';list.replaceChildren();update()
  try{
  if(file.size>40*1024*1024)throw Error('Please choose a PDF under 40 MB.')
- const pdf=await import('./pdfjs/pdf.min.mjs')
- pdf.GlobalWorkerOptions.workerSrc=new URL('./pdfjs/pdf.worker.min.mjs',document.baseURI).href
+ const pdf=await import('./pdf.min.mjs')
+ pdf.GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',document.baseURI).href
  task=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false})
  let doc=await task.promise,lines=[],empty=[]
  if(doc.numPages>250)throw Error('Split this roadmap into PDFs of 250 pages or fewer.')
@@ -1079,7 +1079,7 @@ function projectCover(x){
 function projects(){
 let a=D.projects,n=a.filter(x=>x.progress==100).length,rows=a.filter(x=>(filter=='All'||filter==x.kind)&&(!cat||cat==x.subject)&&(!view||view==x.level)&&(!sort||sort==(x.progress==100?'Completed':'In Progress')))
 filters=projectFilters
-return top('Your projects and challenges',add('projects','New Project')+B('GitHub','github','','Github'))+metrics([['Total Projects',a.length,'Folder',7],['In Progress',a.length-n,'Play'],['Completed',n,'CircleCheck'],['Featured',a.filter(x=>x.fav).length,'Star',4],['Challenges',a.filter(x=>x.kind=='Challenges').length,'Trophy',7]],['Overall Progress',percent(n,a.length)])+`<div class="grid split" style="grid-template-columns:1fr 24%"><div class="col">${tabs(filters,filter,'filter','big')}<div class="tools"><input id="local" placeholder="Search projects...">${[groupsFor('projects'),['Beginner','Intermediate','Advanced'],['Completed','In Progress']].map((g,i)=>`<select data-proj="${i}"><option value="">All ${['Subjects','Levels','Status'][i]}</option>${opts(g,[cat,view,sort][i])}</select>`).join('')}${plain('List','projectList')}</div><div class="${D.vertical?'col':'tiles'}">${rows.map(x=>panel(`<div style="position:relative"><img alt="" loading="lazy" src="art/p${projectCover(x)}.webp"><div class="flex" style="position:absolute;right:0;top:0;background:#000a;border-radius:.7rem;color:white">${star('projects',x)}${x.url?plain('ExternalLink','open:projects:'+x.id):''}${more('projects',x)}</div></div><button class="plain full" style="text-align:left;display:block" data-do="edit:projects:${x.id}"><h3>${esc(x.title)}</h3><p>${esc(x.body)}</p>${(x.tags||'').split(',').map((t,i)=>tag(t,i)).join(' ')}<div class="flex"><div class="grow">${track(x.progress)}</div><b>${+x.progress}%</b></div></button>`,'project searchable')).join('')||none}</div></div><div class="col">${panel(title('Quick Actions','Zap')+'<div class="pair small">'+add('projects','New Project')+B('Import (GitHub)','github')+B('Project Idea','idea')+B('Templates','filter:2')+B('Join Challenge','challenge')+B('Publish / Share','projectShare')+'</div>') }${panel(title('Projects for You','Target')+['School Students','College Students','Competitive Exams','Engineering','General Practice'].map((t,i)=>B(t,'idea:'+i,'item','BookOpen')).join(''))}${panel(title('Learning Roadmap','BookOpen',B('View all','road','plain'))+D.road.map((s,i)=>B(s,'road','item',D.steps[i]==100?'SquareCheckBig':'Square')).join(''))}</div></div><br>${panel('<div class="flex between wrap"><b>Project categories</b>'+['Web Apps','Mobile Apps','Desktop Apps','AI/ML','Data Analysis','IoT','Games','Mini Projects'].map((s,i)=>B(s,'idea:'+i,'pill')).join('')+'</div>')}`}
+return top('Your projects and challenges',add('projects','New Project')+B('GitHub','github','','Github'))+metrics([['Total Projects',a.length,'Folder',7],['In Progress',a.length-n,'Play'],['Completed',n,'CircleCheck'],['Featured',a.filter(x=>x.fav).length,'Star',4],['Challenges',a.filter(x=>x.kind=='Challenges').length,'Trophy',7]],['Overall Progress',percent(n,a.length)])+`<div class="grid split" style="grid-template-columns:1fr 24%"><div class="col">${tabs(filters,filter,'filter','big')}<div class="tools"><input id="local" placeholder="Search projects...">${[groupsFor('projects'),['Beginner','Intermediate','Advanced'],['Completed','In Progress']].map((g,i)=>`<select data-proj="${i}"><option value="">All ${['Subjects','Levels','Status'][i]}</option>${opts(g,[cat,view,sort][i])}</select>`).join('')}${plain('List','projectList')}</div><div class="${D.vertical?'col':'tiles'}">${rows.map(x=>panel(`<div style="position:relative"><img alt="" loading="lazy" src="p${projectCover(x)}.webp"><div class="flex" style="position:absolute;right:0;top:0;background:#000a;border-radius:.7rem;color:white">${star('projects',x)}${x.url?plain('ExternalLink','open:projects:'+x.id):''}${more('projects',x)}</div></div><button class="plain full" style="text-align:left;display:block" data-do="edit:projects:${x.id}"><h3>${esc(x.title)}</h3><p>${esc(x.body)}</p>${(x.tags||'').split(',').map((t,i)=>tag(t,i)).join(' ')}<div class="flex"><div class="grow">${track(x.progress)}</div><b>${+x.progress}%</b></div></button>`,'project searchable')).join('')||none}</div></div><div class="col">${panel(title('Quick Actions','Zap')+'<div class="pair small">'+add('projects','New Project')+B('Import (GitHub)','github')+B('Project Idea','idea')+B('Templates','filter:2')+B('Join Challenge','challenge')+B('Publish / Share','projectShare')+'</div>') }${panel(title('Projects for You','Target')+['School Students','College Students','Competitive Exams','Engineering','General Practice'].map((t,i)=>B(t,'idea:'+i,'item','BookOpen')).join(''))}${panel(title('Learning Roadmap','BookOpen',B('View all','road','plain'))+D.road.map((s,i)=>B(s,'road','item',D.steps[i]==100?'SquareCheckBig':'Square')).join(''))}</div></div><br>${panel('<div class="flex between wrap"><b>Project categories</b>'+['Web Apps','Mobile Apps','Desktop Apps','AI/ML','Data Analysis','IoT','Games','Mini Projects'].map((s,i)=>B(s,'idea:'+i,'pill')).join('')+'</div>')}`}
 function resources(){
 let a=D.resources,rows=a.filter(x=>(!cat||(resourcePlaylist?cat===x.playlist:cat===x.subject))&&(filter==='All'||filter===x.type)&&(!D.saved||x.fav))
 filters=['All',...types]
@@ -1146,9 +1146,9 @@ async function expandPDF(){
  stopReader=quit;dlg.addEventListener('close',quit)
  try{
  let id=dlg.querySelector('iframe').dataset.id
- let [pdf,file]=await Promise.all([import('./pdfjs/pdf.min.mjs'),fileStore('get',id)])
+ let [pdf,file]=await Promise.all([import('./pdf.min.mjs'),fileStore('get',id)])
  if(closed)return
- pdf.GlobalWorkerOptions.workerSrc=new URL('./pdfjs/pdf.worker.min.mjs',document.baseURI).href
+ pdf.GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',document.baseURI).href
  job=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false})
  let doc=await job.promise,first=await doc.getPage(1),view=first.getViewport({scale:1})
  if(closed)return
@@ -1923,8 +1923,8 @@ async function readMedia(file){
   return {images,text:'Attached photo.'}
  }
  if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){
-  const pdf=await import('./pdfjs/pdf.min.mjs')
-  pdf.GlobalWorkerOptions.workerSrc=new URL('./pdfjs/pdf.worker.min.mjs',document.baseURI).href
+  const pdf=await import('./pdf.min.mjs')
+  pdf.GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.min.mjs',document.baseURI).href
   const job=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false})
   try{
    const doc=await job.promise
@@ -2944,8 +2944,8 @@ case 'mode':{
  let modeButton=$('header [data-do="mode"]')
  modeButton.innerHTML=icon(light?'Moon':'Sun')
  modeButton.setAttribute('aria-label',light?'Use dark theme':'Use light theme')
- $('#mobileLogo img,header .brand img').src='art/cap-clean.png'
- $('aside .cardart').src='art/card'+(light?'-light':'')+'.webp'
+ $('#mobileLogo img,header .brand img').src='cap-clean.png'
+ $('aside .cardart').src='card'+(light?'-light':'')+'.webp'
  toast(light?'Light theme on':'Dark theme on')
  return
 }
@@ -3035,7 +3035,7 @@ function updateScene(){
  banner.dataset.scene=scene.key
  banner.dataset.period=scene.phase
  banner.dataset.condition=scene.kind
- banner.style.setProperty('--picture','url("art/scenes/'+scene.file+'.webp")')
+ banner.style.setProperty('--picture','url("'+scene.file+'.webp")')
  banner.style.setProperty('--position',scene.position+'%')
  banner.style.setProperty('--reverse',scene.mirror?'-1':'1')
 }
@@ -3280,8 +3280,8 @@ function paintProfile(){
  p.setAttribute('aria-label',account?'Profile settings':'Log in or sign up')
 }
 function sdk(name){return new Promise((ok,no)=>{
- let script=document.createElement('script');script.src='vendor/shared.js?v=25'
- script.onload=ok;script.onerror=()=>{script.remove();no(Error('Firebase could not load. Check vendor/shared.js.'))}
+ let script=document.createElement('script');script.src='shared.js?v=25'
+ script.onload=ok;script.onerror=()=>{script.remove();no(Error('Firebase could not load. Check shared.js.'))}
  document.head.append(script)
 })}
 async function cloud(){
@@ -3370,7 +3370,7 @@ function profileMenu(){
 }
 function authPage(mode,email=''){
  let signup=mode=='signup',reset=mode=='reset',heading=signup?'Create account':reset?'Reset password':'Welcome back'
- modal(heading,`<form id="authForm" class="col"><img class="loginLogo" src="art/study.webp" alt="StudyHub"><p class="small">${reset?'Request a password reset link by email.':signup?'Create one account for Dashboard and AI Assistant.':'One StudyHub login for Dashboard and AI Assistant.'}</p>
+ modal(heading,`<form id="authForm" class="col"><img class="loginLogo" src="study.webp" alt="StudyHub"><p class="small">${reset?'Request a password reset link by email.':signup?'Create one account for Dashboard and AI Assistant.':'One StudyHub login for Dashboard and AI Assistant.'}</p>
  ${signup?field('name','Display name','','text','minlength="2" maxlength="15" required autocomplete="nickname" placeholder="2–15 characters"'):''}
  ${field('email','Email address',email,'email','autocomplete="email" required placeholder="you@example.com"')}
  ${reset?'':`<div class="pass">${field('password','Password','','password','required autocomplete="'+(signup?'new-password':'current-password')+'" '+(signup?'minlength="8" placeholder="At least 8 characters"':'placeholder="Your password"'))}<button type="button" aria-label="Show password" class="plain" id="eye">${icon('Eye')}</button></div>`}
@@ -3638,7 +3638,7 @@ function createInbox(){
  }
  async function nativeAlert(title,body){
   if(window.Notification?.permission!=='granted')return
-  const options={body,icon:'art/cap-clean.png',silent:!p.sound||!document.hidden}
+  const options={body,icon:'cap-clean.png',silent:!p.sound||!document.hidden}
   try{let reg=await worker();if(reg)return await reg.showNotification(title,options)
    let n=new Notification(title,options);n.onclick=()=>{window.focus();open();n.close()}
   }catch{status('Device alert failed. Check browser permissions.')}

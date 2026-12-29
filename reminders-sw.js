@@ -1,7 +1,7 @@
 self.addEventListener('push',event=>{
  const {type,silent}=event.data.json()
  const body={study:'Time for your daily study session.',tasks:'A task is due.',revision:'Time to revise.',weekly:'Your weekly study report is ready.'}[type]
- event.waitUntil(self.registration.showNotification('StudyHub Pro',{body:body||'Open your notifications.',icon:'art/cap-clean.png',silent:!!silent,tag:'studyhub-'+type}))
+ event.waitUntil(self.registration.showNotification('StudyHub Pro',{body:body||'Open your notifications.',icon:'cap-clean.png',silent:!!silent,tag:'studyhub-'+type}))
 })
 self.addEventListener('notificationclick',event=>{
  event.notification.close()

@@ -1,4 +1,4 @@
-// Build with the exact Firebase version listed in vendor/README.txt.
+// Build with the exact Firebase version listed in vendor-README.txt.
 import firebase from 'firebase/compat/app'
 import 'firebase/compat/auth'
 import 'firebase/compat/firestore'

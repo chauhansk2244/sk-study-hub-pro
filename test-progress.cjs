@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const vm=require('node:vm')
-const read=file=>fs.readFileSync(__dirname+'/../dist/'+file+'.js','utf8')
+const read=file=>fs.readFileSync(__dirname+'/'+file+'.js','utf8')
 const app=read('app')
 const progress=vm.runInNewContext(read('progress')+';StudyProgress')
 const shift=(s,n)=>new Date(Date.parse(s)+n*86400000).toISOString().slice(0,10)

@@ -1,5 +1,5 @@
-@font-face{font-family:DM;src:url(fonts/DMSans_400Regular.ttf);font-weight:400 500;font-display:swap}
-@font-face{font-family:DM;src:url(fonts/DMSans_700Bold.ttf);font-weight:600 900;font-display:swap}
+@font-face{font-family:DM;src:url(DMSans_400Regular.ttf);font-weight:400 500;font-display:swap}
+@font-face{font-family:DM;src:url(DMSans_700Bold.ttf);font-weight:600 900;font-display:swap}
 body .topicScroll,body aside,body main .tri>*{scroll-behavior:auto!important;overflow-anchor:none}
 body[data-page="6"] main .tri .resGroups .item{min-height:2.8rem;padding:.43rem .6rem;font-size:.9rem;gap:.5rem;max-width:14rem}
 body[data-page="6"] .resGroups .square{height:2rem;width:2rem}
@@ -9,7 +9,7 @@ body[data-page="5"] .answer9{white-space:normal;overflow-wrap:anywhere;min-heigh
 body[data-page] .themeScroller :is(.presetRail,.customTabs),body[data-page="11"] main .tabs.big{display:flex;flex-direction:row;flex-wrap:nowrap;overflow:auto;max-width:100%}
 body[data-page] .themeScroller button,body[data-page="11"] main .tabs.big button{flex:none}
 body[data-page="12"] #clock{color:var(--text);text-shadow:none;font-family:DM,system-ui,sans-serif}
-body[data-page].focused{background:linear-gradient(#100c2cb5,#100c2cbd),url(art/valley.webp) center/cover}
+body[data-page].focused{background:linear-gradient(#100c2cb5,#100c2cbd),url(valley.webp) center/cover}
 body[data-page].focused>main{position:relative;width:min(100%,52rem);margin:auto;padding:1rem;overflow:auto;height:100dvh}
 body[data-page].focused .timerLayout{display:block}
 body[data-page].focused :is(.timerLayout>#sky,.timerLayout>.col:last-child,.top>.grow,.top>svg,.top [data-do="new:sessions"]){display:none!important}

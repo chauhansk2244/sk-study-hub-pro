@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
-const read = file => fs.readFileSync(__dirname+'/../dist/'+file+'.js','utf8')
+const read = file => fs.readFileSync(__dirname+'/'+file+'.js','utf8')
 const component = (file,name) => vm.runInNewContext(read(file)+';'+name)
 const roadmap=component('roadmap','Roadmap')
 const text=['Subject: JavaScript','Category: Basics','1. Arrays','2. Loops','Category: Advanced','Promises','Async/await','Subject: React','Category: Hooks','useState','useEffect']
@@ -51,7 +51,7 @@ assert.equal(context.draft.length,2)
 assert.equal(Math.round(context.draft.reduce((s,row)=>s+row.minutes*60000,0)),9000)
 console.log('Passed: PDF grouping, duplicate guard, date aggregation, notification recipients, account switch, index fallback, midnight timer drafts.')
 const looks=vm.runInNewContext(read('appearance').split('// visualViewport')[0]+';StudyLooks')
-const css=fs.readFileSync(__dirname+'/../dist/appearance.css','utf8')
+const css=fs.readFileSync(__dirname+'/appearance.css','utf8')
 const library=component('icons','icons')
 assert.equal(new Set(looks.choices.map(x=>x[0])).size,10)
 const root={dataset:{}}
@@ -71,7 +71,7 @@ const used=new Set()
 for(let hour of [7,13,18,22])for(let page=0;page<15;page++)for(let code of [0,3,61,45,95,71,1]){
  const scene=at(hour,code,{haze:code===1},4,page)
  used.add(scene.file)
- assert.ok(fs.existsSync(__dirname+'/../dist/art/scenes/'+scene.file+'.webp'))
+ assert.ok(fs.existsSync(__dirname+'/'+scene.file+'.webp'))
 }
 assert.equal(used.size,12)
 const evening=new Date('2026-12-29T13:40:00Z')
