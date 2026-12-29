@@ -21,7 +21,8 @@ function storeFlags(){
  }catch{}
 }
 window.studyHubFeed={
- rows(){return [...items.values()].filter(m=>!hiddenIds.has(m.id)).map(m=>({
+ user(){return current?.uid},
+ rows(){const uid=current?.uid;if(!uid||firebase.auth().currentUser?.uid!==uid)return [];return [...items.values()].filter(m=>allowedMessage(m,uid)&&!hiddenIds.has(m.id)).map(m=>({
   id:'admin-'+encodeURIComponent(m.id),type:'admin',time:m.createdAt?.toMillis?.()||m.createdAt?.seconds*1000||0,
   title:m.title,text:m.body,read:seen.has(m.id),source:m.audience==='all'?'Admin':'Admin · Personal'
  }))},
@@ -44,14 +45,50 @@ function render(){dlg.replaceChildren();dlg.append(el('h2','Feedback & device al
  dlg.append(el('h3','Send feedback'));const form=el('form'),category=el('select');category.setAttribute('aria-label','Feedback type');for(const text of ['Issue','Suggestion','Other'])category.append(el('option',text));const message=el('textarea');message.placeholder='Describe your issue or suggestion (no passwords or private study data).';message.required=true;message.maxLength=1000;message.setAttribute('aria-label','Feedback message');const submit=el('button','Send feedback');submit.type='submit';const result=el('p');form.append(category,message,submit,result);form.onsubmit=async e=>{e.preventDefault();if(!current||!message.value.trim())return;submit.disabled=true;try{const now=Date.now();if(now-(+sessionStorage.getItem('studyhub-feedback-last')||0)<60000)throw Error('Please wait one minute before sending again.');await db.collection('studyhubFeedback').add({uid:current.uid,category:category.value,message:message.value.trim(),status:'new',createdAt:firebase.firestore.FieldValue.serverTimestamp()});sessionStorage.setItem('studyhub-feedback-last',String(now));message.value='';result.textContent='Feedback sent.'}catch(e){result.textContent='Unable to send feedback: '+(e.code==='permission-denied'?'Check updated Firestore rules.':e.message)}finally{submit.disabled=false}};dlg.append(form)}
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 async function beat(){if(!current||!db||document.visibilityState!=='visible'||Date.now()-lastBeat<240000)return;const uid=current.uid;lastBeat=Date.now();try{await db.collection('studyhubPresence').doc(uid).set({lastSeen:firebase.firestore.FieldValue.serverTimestamp()})}catch{lastBeat=0}}
-function listen(uid){const session=runId;const base=db.collection('studyhubAnnouncements');for(const [kind,q] of [['all',base.where('audience','==','all')],['user',base.where('recipient','==',uid)]]){let lastIds=[];stops.push(q.orderBy('createdAt','desc').limit(50).onSnapshot(s=>{if(session!==runId)return;errors.delete(kind);for(const id of lastIds)items.delete(id);lastIds=[];for(const d of s.docs){items.set(d.id,{id:d.id,...d.data()});lastIds.push(d.id)}refreshLabel()},e=>{if(session!==runId)return;errors.set(kind,(kind==='all'?'Broadcast':'Personal')+' messages unavailable ('+(e.code||'unknown')+')');refreshLabel()}))}}
+// A personal announcement is visible only to the authenticated recipient.
+// Fall back to a single-field query when the composite index is unavailable.
+function allowedMessage(message,uid){
+ if(!uid)return false
+ return message.audience==='all'?!message.recipient||message.recipient==='all':message.recipient===uid
+}
+function listen(uid){
+ const session=runId,base=db.collection('studyhubAnnouncements')
+ const active=()=>session===runId && current?.uid===uid && firebase.auth().currentUser?.uid===uid
+ for(const [kind,query] of [['all',base.where('audience','==','all')],['user',base.where('recipient','==',uid)]]){
+  let ids=[]
+  function receive(snapshot){
+   if(!active())return
+   errors.delete(kind)
+   for(const id of ids)items.delete(id)
+   ids=[]
+   for(const doc of snapshot.docs){
+    const m=doc.data()
+    if(!allowedMessage(m,uid))continue
+    items.set(doc.id,{...m,id:doc.id})
+    ids.push(doc.id)
+   }
+   refreshLabel()
+  }
+  function fail(e){
+   if(!active())return
+   errors.set(kind,(kind==='all'?'Broadcast':'Personal')+' messages unavailable ('+(e.code||'connection')+')')
+   refreshLabel()
+  }
+  const ordered=query.orderBy('createdAt','desc').limit(50)
+  stops.push(ordered.onSnapshot(receive,e=>{
+   if(!active())return
+   if(e.code==='failed-precondition')stops.push(query.onSnapshot(receive,fail))
+   else fail(e)
+  }))
+ }
+}
 function loadScript(src){return new Promise((ok,no)=>{const script=document.createElement('script');script.src=src;script.onload=ok;script.onerror=no;document.head.append(script)})}
 let firestoreLoading;
 async function ensureFirestore(){if(firebase.firestore)return firebase.firestore();if(!firestoreLoading)firestoreLoading=loadScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js').catch(e=>{firestoreLoading=null;throw e});await firestoreLoading;return firebase.firestore()}
 async function ensureMessaging(){if(!firebase.messaging)await loadScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');if(!await firebase.messaging.isSupported())throw Error('Push messaging unavailable.');return firebase.messaging()}
 async function enablePush(){if(!current||!db)return;const uid=current.uid;try{if(!self.STUDYHUB_VAPID_KEY)throw Error('Owner must configure the public VAPID key first.');const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('Notification permission was not granted.');messaging=await ensureMessaging();const reg=await navigator.serviceWorker.register('./studyhub-push-sw.js',{scope:'./studyhub-push/'});if(reg.installing){await new Promise((resolve,reject)=>{const w=reg.installing;w.addEventListener('statechange',()=>{if(w.state==='activated')resolve();if(w.state==='redundant')reject(Error('Push worker could not activate.'))})})}const value=await messaging.getToken({vapidKey:self.STUDYHUB_VAPID_KEY,serviceWorkerRegistration:reg});if(!value||current?.uid!==uid)throw Error('Account changed or device token missing.');const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));const id=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');await db.collection('studyhubPush').doc(uid).collection('studyhubPushDevices').doc(id).set({token:value,enabled:true,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});token={id,uid};localStorage.setItem('studyhub-push-owner',uid);localStorage.setItem('studyhub-push-id',id);status('Device notifications enabled.');}catch(e){status(e.message||'Push setup failed.')}}
 async function disablePush(){try{const uid=current?.uid,id=token?.id||(localStorage.getItem('studyhub-push-owner')===uid?localStorage.getItem('studyhub-push-id'):null);messaging=messaging||await ensureMessaging();await messaging.deleteToken();if(uid&&id)await db.collection('studyhubPush').doc(uid).collection('studyhubPushDevices').doc(id).delete();localStorage.removeItem('studyhub-push-owner');localStorage.removeItem('studyhub-push-id');token=null;status('Device notifications disabled.')}catch(e){status('Could not fully disable push. Check browser permissions and connection.')}}
-async function switchUser(user){const n=++runId;for(const stop of stops)stop();stops=[];items.clear();errors.clear();hiddenIds.clear();seen=new Set();current=user;lastBeat=0;refreshLabel();pushStatus='';
+async function switchUser(user){const n=++runId;for(const stop of stops)stop();stops=[];items.clear();errors.clear();hiddenIds.clear();seen=new Set();current=user;token=null;lastBeat=0;refreshLabel();pushStatus='';
  const owner=localStorage.getItem('studyhub-push-owner');if(owner&&owner!==user?.uid){try{messaging=messaging||await ensureMessaging();await messaging.deleteToken();localStorage.removeItem('studyhub-push-owner');localStorage.removeItem('studyhub-push-id');token=null}catch{pushStatus='Previous device registration could not be removed. Disable notifications in browser settings.'}}
  if(!user||n!==runId){if(dlg.open)render();return}
  try{for(const id of JSON.parse(localStorage.getItem(seenKey(user.uid)+'-hidden')||'[]'))hiddenIds.add(id)}catch{}

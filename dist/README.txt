@@ -1,4 +1,21 @@
-StudyHub v30 | Quick start
+StudyHub v34 | Live dashboard
+Start focus begins a 25-minute General session immediately. Tap Study Timer
+for custom timings and subjects. Pause or resume directly on the dashboard.
+The dashboard shows running and paused time as an unsaved preview.
+Reset discards the preview. Save Session records a completed countdown once.
+Task and syllabus totals show active work separately from completed work.
+Topic and subject scroll positions stay in place during edits.
+Analytics and exports use saved records. Open the timer in the same browser
+to follow a running session across tabs.
+On screens up to 950px, Back returns to the last page. Browser history
+works on desktop as well. The sidebar menu scrolls above the fixed image.
+Each new visit and refresh starts in Neumorphism Light. Settings > Theme
+offers ten styles for the current tab. Tap the active style to restore the
+original design. The day/night control works within each style.
+Weather banners follow the district clock and rotate by day and section.
+Haze is an estimate based on the provider and available visibility data.
+
+Quick start
 
 1. ZIP extract karo. VS Code me wahi folder open karo jisme index.html hai.
 2. index.html par right-click karke Open with Live Server select karo.
@@ -11,10 +28,10 @@ StudyHub v30 | Quick start
 v30 | Analytics
 Analytics shows one card for each week with recorded study time or completed
 tasks or revisions. The latest six appear first. Show older weeks loads more.
-The seven chart columns follow Dashboard's week-start setting. Tap a day to
+The seven chart columns follow Analytics week-start setting. Tap a day to
 see the four time slots. The main bar uses that day's saved goal or a 24h
 scale when no goal was set. Older days without a goal snapshot use the
-current goal. Live timer sessions remain provisional until saved.
+current goal. Draft time is excluded until the full countdown finishes and Save Session is selected.
 Completion counts use recorded changes to Completed, at most once per item
 per day. Undoing that day’s completion removes it from the count. A due date
 alone is not evidence of completion. Old records without dated completion

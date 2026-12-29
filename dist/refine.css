@@ -1,0 +1,261 @@
+@font-face{font-family:DM;src:url(fonts/DMSans_400Regular.ttf);font-weight:400 500;font-display:swap}
+@font-face{font-family:DM;src:url(fonts/DMSans_700Bold.ttf);font-weight:600 900;font-display:swap}
+body .topicScroll,body aside,body main .tri>*{scroll-behavior:auto!important;overflow-anchor:none}
+body[data-page="6"] main .tri .resGroups .item{min-height:2.8rem;padding:.43rem .6rem;font-size:.9rem;gap:.5rem;max-width:14rem}
+body[data-page="6"] .resGroups .square{height:2rem;width:2rem}
+body[data-page="5"] .quizGrid,body[data-page="5"] .question9{max-height:none;overflow:visible}
+body[data-page="5"] .question9{width:min(100%,48rem);margin:auto;padding:1rem}
+body[data-page="5"] .answer9{white-space:normal;overflow-wrap:anywhere;min-height:3.2rem;color:var(--text);background:var(--bg)}
+body[data-page] .themeScroller :is(.presetRail,.customTabs),body[data-page="11"] main .tabs.big{display:flex;flex-direction:row;flex-wrap:nowrap;overflow:auto;max-width:100%}
+body[data-page] .themeScroller button,body[data-page="11"] main .tabs.big button{flex:none}
+body[data-page="12"] #clock{color:var(--text);text-shadow:none;font-family:DM,system-ui,sans-serif}
+body[data-page].focused{background:linear-gradient(#100c2cb5,#100c2cbd),url(art/valley.webp) center/cover}
+body[data-page].focused>main{position:relative;width:min(100%,52rem);margin:auto;padding:1rem;overflow:auto;height:100dvh}
+body[data-page].focused .timerLayout{display:block}
+body[data-page].focused :is(.timerLayout>#sky,.timerLayout>.col:last-child,.top>.grow,.top>svg,.top [data-do="new:sessions"]){display:none!important}
+body[data-page].focused .top{justify-content:flex-end}
+body[data-page].focused .focusPanel{padding:1.5rem;max-width:42rem;margin:auto}
+body[data-page] .focusPanel button:disabled{opacity:.48;cursor:not-allowed}
+body[data-page="12"] main .timerLayout .dial{width:min(18rem,30dvh,82%);margin:.5rem auto}
+body[data-page="12"] main .timerLayout .dial strong{font-size:min(3rem,5.3dvh,9vw)}
+body[data-page="12"] main .timerLayout .focusPanel{gap:.8rem}
+body[data-page="12"].focused main .timerLayout{width:100%;margin:0 auto;max-width:42rem}
+body[data-page="12"].focused .timerLayout>.col{width:100%;max-width:none}
+body[data-page="12"].focused .timerLayout .focusPanel{width:100%;max-width:none}
+body[data-page="5"] main .question9 button.right9{background:#087b4e!important;border-color:#087b4e;color:#fff!important}
+body[data-page="5"] main .question9 button.wrong9{background:#aa2745!important;border-color:#aa2745;color:#fff!important}
+body[data-page="1"] main .topicRows>.searchable{display:grid;grid-template-columns:2rem minmax(0,1fr) auto 2rem 2rem;align-items:center;gap:.4rem;padding:.5rem;min-height:3.6rem}
+body[data-page="1"] .topicRows .searchable .plain{width:auto;min-width:0;padding:.28rem;justify-self:stretch}
+body[data-page="1"] .topicRows .searchable .small{text-align:left;justify-content:flex-start;overflow-wrap:anywhere}
+body[data-page="1"] .topicRows .tag{padding:.15rem .45rem}
+body[data-page] .subjectCards .item .between{font-size:.82rem;white-space:nowrap;gap:.25rem}
+body[data-page] .subjectCards .item .square{font-size:.85rem!important;width:2.05rem;height:2.05rem}
+body[data-page] .subjectCards .item{gap:.5rem;padding:.65rem}
+body[data-page] .subjectCards .item .grow{flex:1}
+body[data-page] main .metrics .metric:not(.wide){gap:.55rem;padding:.7rem;font-size:.88rem;overflow-wrap:normal}
+body[data-page] main .metric:not(.wide) .square{width:2.35rem;height:2.35rem;font-size:.94rem}
+body[data-page] main .title{flex-wrap:wrap}
+body[data-page] main .title>.grow{min-width:6rem}
+body[data-page] main .tri .title>.grow{min-width:4.8rem}
+body[data-page] .topicScroll{scroll-padding-top:3rem}
+body[data-page] main .metric.wide{gap:.5rem}
+body[data-page] .topicScroll button[aria-checked=true]{color:var(--g)}
+body[data-page] main .journalTools{display:flex;justify-content:flex-end;align-items:center;margin:.65rem 0;gap:.6rem;font-size:.88rem}
+.journalTools select{width:auto}
+@media(max-width:600px){
+ body[data-page="1"] main .topicRows>.searchable{gap:.13rem;grid-template-columns:1.8rem minmax(0,1fr) auto 1.8rem 1.8rem;padding:.35rem .1rem}
+ body[data-page] main .metric:not(.wide) .square{width:1.85rem;height:1.85rem;font-size:.8rem}
+ body[data-page="1"] main .subjectCards .item .grow{min-width:6rem}
+ body[data-page] main .metrics .metric:not(.wide){font-size:.84rem;gap:.4rem}
+}
+
+/* Keep the original grid, shortcuts and blue/green accents. */
+:root{
+ --bg:#061321;--card:#0d2132;--nav:#0b1c2c;--side:#0b1c2c;
+ --text:#eef7ff;--dim:#aec1d2;--a:#46dfef;--b:#24bce6;--g:#41e6ab;
+ --line:#254052;--track:#213c50;--edge:color-mix(in srgb,var(--line) 80%,var(--card));
+ --lift:0 3px 7px #020b1521,0 9px 22px #020b1517;
+ --hoverlift:0 8px 25px #0003;--tint:color-mix(in srgb,var(--a) 6%,var(--card));
+ --onaccent:#072135;--soft:color-mix(in srgb,var(--card) 50%,var(--bg))
+}
+html.light{
+ --bg:#f2f6fb;--card:#fff;--nav:#fff;--side:#fff;--text:#142a41;--dim:#576e85;
+ --a:#087bbd;--b:#1760c9;--g:#07845f;--line:#d8e4ef;--track:#e8eff6;
+ --lift:0 2px 4px #14395305,0 6px 20px #17395c0a;
+ --hoverlift:0 6px 20px #204d7615;--onaccent:white;
+ --chart:#118bd6;--progress:#10aa84
+}
+*{scrollbar-width:none!important;scrollbar-gutter:auto!important}
+*::-webkit-scrollbar{display:none!important;width:0;height:0}
+body [hidden]{display:none!important}
+html:root{font-size:clamp(14px,1.045vw,20px)}
+body[data-page]{font-family:DM,"Segoe UI",system-ui,sans-serif;line-height:1.45;-webkit-font-smoothing:antialiased}
+body[data-page]:not(.focused){background:var(--bg)}
+body[data-page]>header,body[data-page]>aside,body[data-page] main .panel,body[data-page] dialog .panel{
+ border:1px solid var(--edge);box-shadow:var(--lift);border-radius:1.1rem;background:var(--card)
+}
+body[data-page]>header{background:var(--nav);padding:.58rem 1rem}
+body[data-page]>aside{background:var(--side);padding:.72rem;gap:.24rem}
+body[data-page] aside .nav{
+ color:var(--dim);border:1px solid transparent;box-shadow:none;background:none;
+ padding:0 .9rem;gap:.83rem;font-size:1.01rem;font-weight:500;letter-spacing:-.01em;min-height:2.85rem
+}
+body[data-page] aside .nav svg{width:1.34rem;height:1.34rem;color:inherit;stroke-width:1.85}
+body[data-page] aside .nav:not(.active):hover{color:var(--a);background:var(--tint)}
+body[data-page] aside .nav.active{color:var(--onaccent)!important;font-weight:700;background:linear-gradient(110deg,var(--a),var(--button,var(--b)));box-shadow:0 4px 10px color-mix(in srgb,var(--a) 16%,transparent)}
+body[data-page] aside .nav .badge{background:var(--tint);color:var(--a);border:0;box-shadow:none;font-size:.85rem;min-width:1.6rem}
+body[data-page] aside .nav.active .badge{background:#ffffff3b;color:inherit}
+body[data-page] .brand{box-shadow:none;letter-spacing:-.032em}
+body[data-page] .brand small{letter-spacing:.025em;font-size:.8rem;color:var(--dim)}
+body[data-page] header .search{border:1px solid var(--line);background:var(--soft);box-shadow:none;padding:.2rem .9rem;border-radius:.85rem}
+body[data-page] header .search input{box-shadow:none;background:transparent}
+body[data-page] header .search:focus-within{border-color:var(--a)}
+body[data-page] header .search kbd{border:1px solid var(--line);border-radius:.36rem;background:var(--card);color:var(--dim);font:inherit;font-size:.82rem}
+body[data-page] header .profile,body[data-page] header .ai,body[data-page] header [data-do=mode]{background:var(--tint);box-shadow:none;border-color:transparent}
+body[data-page] header .ai{color:var(--a)}
+body[data-page] .profile span{letter-spacing:0}
+body[data-page] header .bubble{background:#ed4e6b;color:white;box-shadow:none;border:2px solid var(--nav)}
+body[data-page] :is(button,input,textarea,select,a){box-shadow:none;transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+body[data-page] :is(main,dialog) :is(button,a):not(.plain,.active,.primary,.sky,.answer9,.preset,.tag,.danger){background-color:var(--card);background-image:none}
+body[data-page] :is(main,dialog) :is(input,textarea,select){background-color:var(--soft);border-color:var(--line);background-image:none}
+body[data-page] :is(main,dialog) select:not(#dayPicker){appearance:none;padding-right:2rem;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23758ba1' stroke-width='1.7' fill='none'/%3E%3C/svg%3E");background-position:right .55rem center;background-size:1rem;background-repeat:no-repeat}
+body[data-page] :is(main,dialog) :is(.active,.primary):not(.plain){background:linear-gradient(110deg,var(--a),var(--button,var(--b)));color:var(--onaccent)!important;border-color:transparent;box-shadow:none}
+body[data-page] :is(main,dialog) :is(button,a):hover:not(.plain,.sky,.answer9,.primary,.active){background-color:var(--tint);border-color:var(--a)}
+body[data-page] :is(.title,h1,h2,h3,strong){letter-spacing:-.023em}
+body[data-page] :is(.panel .title,.record h3){font-weight:700}
+body[data-page] .title svg{color:var(--a)}
+body[data-page] main .panel .title>svg{width:1.29em;height:1.29em}
+body[data-page] .square{border:0;background:color-mix(in srgb,var(--c) 12%,var(--card));border-radius:.82rem;box-shadow:none}
+.light body[data-page] :is(.square,.tag){color:color-mix(in srgb,var(--c) 62%,#0f3146)}
+body[data-page] .tag{border:0;box-shadow:none;border-radius:.48rem}
+.light body[data-page] .green{color:#008565!important}
+.light body[data-page] .red,.light body[data-page] .danger{color:#c22c4e}
+.light body[data-page] .yellow{color:#b27405}
+body[data-page] main .top:not(.welcome){padding:1rem 1.2rem;margin-bottom:1rem;background:var(--card);box-shadow:var(--lift);border:1px solid var(--edge);border-radius:1.15rem}
+body[data-page] main .top:not(.welcome) p{color:var(--dim);margin-top:.15rem}
+body[data-page] main .top:not(.welcome) h1{font-size:1.7rem}
+body[data-page] main .top:not(.welcome)>svg{width:2.5rem;height:2.5rem}
+body[data-page] main .panel .record{padding:.95rem .64rem;gap:.72rem;border-color:var(--edge);transition:background-color .18s}
+body[data-page] main .panel .record:hover{background:var(--tint);border-radius:.7rem}
+body[data-page] main .panel .record small{line-height:1.45}
+body[data-page] main .subjectCards .item.selected,body[data-page] main .scrollItems .item.selected{background:var(--tint);border-color:var(--a)}
+body[data-page] main .list{padding:.18rem}
+body[data-page] main .topicRows>.searchable{background:var(--soft);box-shadow:none}
+body[data-page] main .topicRows>.searchable:hover{background:var(--tint);border-color:var(--line)}
+body[data-page] dialog{padding:1.45rem;box-shadow:0 18px 65px #00193238;background:var(--card);border:1px solid var(--line);border-radius:1.15rem}
+body[data-page] dialog::backdrop{background:#03172968;backdrop-filter:blur(4px)}
+body[data-page] .cardart{border:0}
+body[data-page] main .home,body[data-page] main .home>.grid{gap:1.1rem}
+body[data-page] main .home .panel{padding:1.2rem 1.3rem;overflow:hidden}
+body[data-page] main .home .kpis .panel{background:var(--card);line-height:1.32;padding:1.06rem 1.14rem;gap:.55rem;transition:transform .2s,box-shadow .2s,border-color .2s}
+body[data-page] main .home .kpis .panel>.flex{font-weight:700;gap:.62rem}
+body[data-page] main .home .kpis .panel:first-child{gap:1.1rem}
+body[data-page] main .home .kpis strong{font-size:1.66rem;line-height:1.22;letter-spacing:-.035em}
+body[data-page] main .home .kpis .panel:not(:first-child)>div:nth-child(3){font-size:.91rem;color:var(--dim)}
+body[data-page] .home .kpis .panel .square{height:2.34rem;width:2.34rem}
+body[data-page] .home .kpis .square svg{width:1.3rem;height:1.3rem}
+body[data-page] main .track{border:0;background:var(--track);box-shadow:none;border-radius:1rem;overflow:hidden}
+body[data-page] main .track>div{border-radius:inherit;box-shadow:none}
+body[data-page] main .home .track{height:.44rem}
+body[data-page] .home .kpis .panel:nth-child(4) .track>div{background:var(--chart)}
+body[data-page] main .home .ring,body[data-page] main .ring>div{box-shadow:none}
+body[data-page] main .ring>div{background:var(--card)}
+body[data-page] main .home .title{font-size:1.15rem;line-height:1.38;gap:.57rem;margin-bottom:1rem}
+body[data-page] main .home .kpis .title{font-size:1.02rem;margin:0}
+body[data-page] main .home .title button,body[data-page] main .home .tabs button{font-size:.88rem}
+body[data-page] main .home .kpis .title button{height:1.9rem;width:1.9rem}
+body[data-page] main .home .tabs,body[data-page] main .home .weekTools{gap:.42rem}
+body[data-page] .home .weekTools :is(label,select),body[data-page] .home .plot .point>span,body[data-page] .home .plot .guide span{font-size:.87rem}
+body[data-page] main .home .weekTools select{background-color:var(--soft);border-radius:.65rem}
+body[data-page] main .plot .guide{border-top-style:dashed;opacity:1}
+body[data-page] main .plot .guide span{color:var(--dim);opacity:1}
+body[data-page] main .plot .point .bar9{transition:height .32s ease;box-shadow:none}
+body[data-page] main .plot .point>span{color:var(--dim)}
+body[data-page] main .plot .point b{box-shadow:var(--lift);border:1px solid var(--line);padding:.54rem .72rem}
+body[data-page] main .home .plot{margin-top:1.5rem}
+body[data-page] .home .blankChart{min-height:14rem}
+body[data-page] .home .overview>.panel:last-child>.flex{height:calc(100% - 3.8rem);align-items:center}
+body[data-page] .legendArrow:disabled,body[data-page] .rowArrow:disabled{visibility:hidden}
+body[data-page] .subjectStat{padding-block:.5rem .74rem}
+body[data-page] main .home .focusSummary>div,body[data-page] main .home .actions button{background:var(--soft);border-color:var(--edge)}
+body[data-page] main .home .actions button:hover{background:var(--tint)}
+body[data-page] .home .timeRows{gap:.72rem}
+body[data-page] .home .timeRow{font-size:.95rem}
+body[data-page] .home .timeRow b{font-weight:500}
+body[data-page] main .home .emptyLink{color:var(--a);border:1px dashed var(--line);border-radius:.8rem}
+@media(hover:hover){
+ body[data-page] main .home .kpis .panel[data-do]:hover,body[data-page] main .resCard:hover,body[data-page] main .project:hover{transform:translateY(-2px);box-shadow:var(--hoverlift);border-color:color-mix(in srgb,var(--a) 42%,var(--line))}
+ body[data-page] button.primary:hover{filter:brightness(1.06)}
+}
+/* The original banner keeps the date and greeting left and weather right. */
+body[data-page] main .top[data-scene]{position:relative;isolation:isolate;overflow:hidden}
+body[data-page] main .top.welcome{padding:1.38rem 1.65rem;gap:.58rem 1rem;min-height:clamp(110px,9vw,168px);margin-bottom:1.05rem;border-radius:1.14rem;box-shadow:var(--lift);background:var(--card);border:1px solid var(--edge)}
+body[data-page] main .top[data-scene]:before,body[data-page] main .top[data-scene]:after{content:'';position:absolute;inset:0!important;pointer-events:none;z-index:-2;border-radius:0;mask-image:none;opacity:1}
+body[data-page] main .top[data-scene]:before{background:var(--picture) var(--position) center/cover no-repeat;transform:scaleX(var(--reverse));filter:var(--tone,none);transition:filter .5s}
+body[data-page] main .top[data-scene]:after{z-index:-1;background:linear-gradient(90deg,var(--card) 0%,color-mix(in srgb,var(--card) 95%,transparent) 19%,transparent 43%,transparent 61%,color-mix(in srgb,var(--card) 94%,transparent) 84%,var(--card) 100%)}
+body[data-page] main .top.welcome:after{background:linear-gradient(90deg,var(--card) 0%,color-mix(in srgb,var(--card) 94%,transparent) 19%,transparent 47%,transparent 68%,color-mix(in srgb,var(--card) 18%,transparent))}
+body[data-page] main .top:not(.welcome):before{opacity:.63}
+body[data-page] main .top:not(.welcome):after{background:linear-gradient(90deg,var(--card) 23%,transparent 46%,transparent 54%,var(--card) 79%)}
+body[data-page] main .top.welcome h1{font-size:clamp(1.65rem,2vw,2.35rem);text-shadow:0 1px 8px var(--card);max-width:max-content}
+body[data-page] main .top.welcome .dayPicker{display:flex;align-items:center;gap:.48rem;color:var(--dim)}
+body[data-page] main .top.welcome .dayPicker svg{width:1.2rem;color:var(--a)}
+body[data-page] main .top.welcome .dayPicker #dayPicker{width:10ch;color:var(--dim);font-weight:500}
+body[data-page] main .top.welcome .dayPicker:after{content:'';width:.38rem;height:.38rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px)}
+body[data-page] main .top.welcome .weather{padding:.82rem 1.15rem;gap:.42rem;border:1px solid #ffffff33;border-radius:1rem;background:color-mix(in srgb,var(--card) 89%,transparent)!important;backdrop-filter:blur(10px);text-shadow:none;box-shadow:0 3px 16px #11263916}
+body[data-page] .weather .wxHead{gap:.6rem;font-size:1rem}
+body[data-page] .weather .wxHead b{font-size:1.44rem}
+body[data-page] .weather .wxStats{font-size:.88rem;gap:.85rem;justify-content:flex-end}
+body[data-page] .top:not([data-condition=clear])[data-period=night]{--tone:brightness(.46) saturate(.91) hue-rotate(12deg)}
+body[data-page] .top:not([data-condition=clear])[data-period=morning]{--tone:sepia(.1) saturate(1.11)}
+body[data-page] .top:not([data-condition=clear])[data-period=evening]{--tone:sepia(.37) saturate(1.28) brightness(.9)}
+body[data-page] .top[data-condition=storm]:before{filter:brightness(.56) saturate(.85)}
+body[data-page] .top[data-condition=snow]:before{background-image:radial-gradient(white 1px,transparent 2px),radial-gradient(white .8px,transparent 1.5px),var(--picture);background-size:27px 21px,34px 31px,cover;background-repeat:repeat,repeat,no-repeat;filter:saturate(.3)}
+body[data-page] main .top:not(.welcome) .grow p,body[data-page] main .top:not(.welcome) .grow h1{text-shadow:0 1px 7px var(--card)}
+@media(min-width:951px) and (max-width:1300px){
+ body[data-page] main .home .kpis .panel{padding:.9rem;gap:.45rem}
+ body[data-page] main .home .kpis strong{font-size:1.46rem}
+ body[data-page] main .home .panel{padding:1rem}
+ body[data-page] aside .nav{padding-inline:.6rem;gap:.7rem}
+}
+@media(max-width:1024px){
+ body[data-page] main .top.welcome{padding:1rem 1.1rem}
+ body[data-page] main .top.welcome .weather{padding:.72rem .9rem}
+ body[data-page] main .top.welcome h1{font-size:1.6rem}
+ body[data-page] main .home .kpis .panel{padding:.95rem}
+ body[data-page] main .home .kpis strong{font-size:1.48rem}
+ body[data-page] main .home .panel{padding:1rem}
+ body[data-page] main .home,body[data-page] main .home>.grid{gap:.86rem}
+ body[data-page] main .top:not(.welcome):before{opacity:.36}
+}
+@media(max-width:950px){
+ body[data-page] main .top:not(.welcome){padding:.88rem}
+ body[data-page]>header{padding:.42rem .6rem}
+ body[data-page] main .top.welcome:after{background:linear-gradient(90deg,var(--card),color-mix(in srgb,var(--card) 88%,transparent) 25%,transparent 59%)}
+ body[data-page] main .top.welcome h1{max-width:100%}
+ body[data-page] main .top .flex,body[data-page] main .top{flex-wrap:wrap}
+ body[data-page] .quizGrid{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+ body[data-page] main .home .panel{padding:.95rem}
+ body[data-page] main .home .kpis .panel{gap:.44rem;padding:.88rem}
+ body[data-page] main .top.welcome{padding:1rem .84rem;min-height:116px;gap:.54rem}
+ body[data-page] main .top.welcome h1{font-size:1.37rem;line-height:1.26}
+ body[data-page] main .top.welcome .weather{padding:.64rem;gap:.32rem}
+ body[data-page] .weather .wxStats{font-size:.82rem;gap:.46rem}
+ body[data-page] .weather .wxHead{font-size:.94rem;gap:.34rem}
+ body[data-page] .weather .wxHead b{font-size:1.17rem}
+ body[data-page] main .top:not(.welcome) .grow p{display:none}
+ body[data-page] main .top:not(.welcome){gap:.65rem;padding:.75rem}
+ body[data-page] main .top:not(.welcome):before{opacity:.26}
+ body[data-page] main .top:not(.welcome)>.flex{justify-content:start}
+ body[data-page] main .top:not(.welcome) h1{font-size:1.42rem}
+ body[data-page] main .home .title{font-size:1.08rem}
+ body[data-page] main .home .title .tabs button{font-size:.85rem}
+ body[data-page] main .home .kpis strong{font-size:1.38rem}
+ body[data-page] main .home .kpis .panel>.flex{font-size:.98rem}
+ body[data-page] .home .plot .guide span,body[data-page] .home .plot .point>span{font-size:.8rem}
+ body[data-page] .home .timeRow{font-size:.93rem}
+ body[data-page] main .home .blankChart{min-height:10rem}
+ body[data-page] dialog{padding:1.05rem}
+ body[data-page]>header .search{padding:.2rem .63rem}
+}
+@media(max-width:540px){
+ body[data-page] main .top.welcome .wxStats span:first-child{display:none}
+ body[data-page] main .top.welcome .wxStats{gap:.65rem;font-size:.84rem}
+ body[data-page] main .top.welcome .wxStats span{text-align:right}
+ body[data-page] main .top.welcome .wxHead{max-width:100%;font-size:.92rem}
+ body[data-page] main .top.welcome .wxHead b+span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:19vw}
+ body[data-page] main .top.welcome .welcomeTools{max-width:44vw}
+ body[data-page] main .top.welcome .dayPicker{gap:.25rem}
+ body[data-page] main .top.welcome .dayPicker #dayPicker{font-size:.92rem}
+ body[data-page] main .top.welcome:after{background:linear-gradient(90deg,var(--card),color-mix(in srgb,var(--card) 82%,transparent) 29%,transparent 71%)}
+}
+@media(max-width:370px){
+ body[data-page] main .top.welcome .wxStats span:nth-child(2){display:none}
+ body[data-page] main .top.welcome .wxHead{flex-wrap:wrap}
+ body[data-page] main .top.welcome .wxHead b+span{max-width:100%}
+ body[data-page] main .top.welcome h1{font-size:1.15rem}
+ body[data-page] main .top.welcome .weather{padding:.4rem}
+ body[data-page] main .home .kpis .panel{padding:.65rem}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

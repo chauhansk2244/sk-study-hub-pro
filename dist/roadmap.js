@@ -53,7 +53,7 @@ let sizes=lines.map(l=>l.h).filter(Boolean).sort((a,b)=>a-b),normal=sizes[Math.f
 function start(name){current={subject:name,group:'General',topics:[]};chapter='General';blocks.push(current)}
 function add(s){
  s=clean(s).replace(/\s*(?:[-–—|]\s*)?\(?\d+\s*(?:minutes?|mins?|hrs?|hours?|days?)\)?$/i,'').trim();if(noise(s)||!s||/^(?:topics?|subject|category|duration|days?)$/i.test(s))return
- if(!current||current.subject==='Unsorted')return
+ if(!current||current.subject==='Unsorted')start('Unsorted topics')
  if(current.group!==chapter){current={subject:current.subject,group:chapter,topics:[]};blocks.push(current)}
  current.topics.push(s)
 }
@@ -61,11 +61,21 @@ const numbered=/^\s*\d+[.)]\s+/
 const serialList=lines.some((line,i)=>numbered.test(line.text??line)&&numbered.test(lines[i+1]?.text??lines[i+1]??''))
 for(let item of lines){
  let original=(item.text??item).trim(),s=clean(original).replace(/\s+/g,' ')
- if(serialList&&current&&current.subject!=='Unsorted'&&numbered.test(original)&&(!item.h||item.h<=normal*1.18)&&!s.endsWith(':')){
+ const group=s.match(/^(?:category|chapter|section|unit|module|group)\s*(?:\d+)?\s*[:–—-]\s*(.+)$/i)
+ if(group&&current&&!identify(group[1])){
+  let [label,...tail]=group[1].split(/\s*[:|]\s*/)
+  chapter=label.trim()
+  tail.join(',').split(/[,;•]/).forEach(add)
+  continue
+ }
+ if(/^(?:topics?|lessons?)\s*[:–—-]\s*./i.test(s)){
+  s.replace(/^[^:–—-]+[:–—-]\s*/,'').split(/[,;•|]/).forEach(add);continue
+ }
+ if(serialList&&current&&!identify(s)&&current.subject!=='Unsorted'&&numbered.test(original)&&(!item.h||item.h<=normal*1.18)&&!s.endsWith(':')){
   add(s);continue
  }
  if(item.edge&&edges.get(norm(item.text).replace(/\d+$/,''))?.size>1&&!identify(s)&&!s.endsWith(':'))continue
- if(noise(s))continue
+ if(noise(s)||/^(?:subject|category|chapter)\s*\|\s*(?:category|chapter|topics?)/i.test(s))continue
  if(!s||/^(?:page\s*)?\d+(?:\s*(?:of|\/)\s*\d+)?$|^(?:subject|category|technology|day|week|module)\s*\||^(?:full[ -]?stack|web development|frontend|backend|mern|developer|study|learning|programming|course|my ).*(?:roadmap|syllabus|study plan)|^(?:roadmap|syllabus|table of contents|topics|front[ -]?end|back[ -]?end)\s*:?$/i.test(s))continue
  if(/^(?:full[ -]?stack|mern|front[ -]?end|back[ -]?end|web development|roadmap|syllabus|learning path|study plan)(?:\s*[-–—:|]\s*\d+.*)?$/i.test(s))continue
  s=s.replace(/^(\d+)\s*\|\s*/,'Day $1 | ')
@@ -77,9 +87,15 @@ for(let item of lines){
  let explicit=body.match(/^(?:subject|category|technology|language)\s*[:–—-]\s*([^:|]+)/i)
  if(explicit){found=identify(explicit[1])||explicit[1].trim();parts.shift()}
  if(found){
+ if(parts.length>=3&&(!period||!/^days?/i.test(period))&&!/[:–—→]/.test(body)&&!/^\d+\s*(?:min|hr|day|hour)/i.test(parts[2])){
+  start(found);chapter=parts[1];parts.slice(2).join(',').split(/[,;•]/).forEach(add);continue
+ }
  start(found)
  if(period&&/^days?\b/i.test(period))chapter=period.replace(/[\s:.\-–—|]+$/,'')
  let tail=parts.slice(1).join(' | ')
+ if(parts.length>2&&body.includes(':')&&body.split(':').length>=3){
+  chapter=parts[1];tail=parts.slice(2).join(' | ')
+ }
  if(tail&&!/^(?:basics|fundamentals|beginner|advanced|\d+\s*(?:days?|hours?|weeks?))$/i.test(tail))tail.split(/\s*[,;•|]\s*/).forEach(add)
  continue
  }
@@ -89,7 +105,7 @@ for(let item of lines){
  if(subject&&current?.subject!==subject)start(subject)
  if(subject){add(rest.join(' '));continue}
  }
- if(/^(?:chapter|unit|lesson)\s+\d+/i.test(s)&&current){chapter=body;continue}
+ if(/^(?:chapter|unit|lesson|module|section)\s+\d+/i.test(s)&&current){chapter=body;continue}
  if((!period&&s.endsWith(':')||item.h>normal*1.18||/^#{1,3}\s/.test(original))&&s.length<75&&!/[|,]/.test(s)){
  let name=body.replace(/:$/,'')
  if(!current||item.h>normal*1.45||/^#\s/.test(original))start(name)

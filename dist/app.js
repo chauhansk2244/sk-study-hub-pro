@@ -3,13 +3,18 @@
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],dlg=$('dialog'),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;"),uid=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join(''),day=(n=0)=>{let d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')};let today=day();const fmt=d=>d==today?'Today':d==day(1)?'Tomorrow':d==day(-1)?'Yesterday':new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}),percent=(a,b)=>b>0?(a>=b?100:Math.min(99,Math.max(0,Math.round(a/b*100)))):0,sum=a=>a.reduce((x,y)=>x+y,0),hm=n=>n>0&&n<1?Math.floor(n*60+1e-7)+'s':Math.floor((n+1e-8)/60)+'h '+String(Math.floor(n+1e-8)%60).padStart(2,'0')+'m',done=a=>a.filter(x=>x.status=='Completed').length
 const names=['Dashboard','Syllabus','Notes','Tasks','Revision','Quiz','Resources','Projects','Analytics','AI Assistant','Bookmarks','Settings','Study Timer','Calendar','Writing Pad'],glyph='House SquareChartGantt BookOpen SquareCheckBig RotateCw CircleHelp Folder Layers ChartColumnIncreasing BotMessageSquare Star Settings Timer CalendarDays PenTool'.split(' '),colors=['var(--a)','#009aff','#00e96a','#ffb000','#c276ff','#ff597f','#00c1d4','#ffc800'],subjects=['JavaScript','React','Node.js','DSA','HTML & CSS','MongoDB','General','Projects'],types=['Video','PDF','Note','Book','Code','Practice','PYQ','Link','Tool','Doc'],states=['Pending','In Progress','Completed'],base={name:'Guest',goal:0,monthly:0,theme:'Midnight',style:{},daily:[],resourceFolders:[],folders:[],categories:[],road:[],steps:[],topics:[],notes:[],tasks:[],revision:[],resources:[],projects:[],bookmarks:[],sessions:[],attempts:[],chats:[],subjects:[],groups:[],playlists:[],alerts:true}
 let dataKey='studyhub4',pdfKey='studyhub4-files'
+const tabId=uid()
+const ownsClock=t=>t?.owner===tabId
+let timerBus
+try{timerBus=new BroadcastChannel('studyhub-clock')}catch{}
 function loadWorkspace(){
  let raw=localStorage.getItem(dataKey)
  try{
  let d={...structuredClone(base),...JSON.parse(raw)}
  for(let k of Object.keys(base))if(Array.isArray(base[k])&&!Array.isArray(d[k]))throw Error()
  for(let k of ['notes','tasks','projects','topics','sessions','resources','bookmarks','revision','attempts','chats'])if(d[k].some(x=>!x||typeof x!=='object'))throw Error()
- if(d.timer)d.timer.start=0;if(d.held)d.held.start=0
+ if(d.timer&&(!d.timer.run||!d.timer.owner||Date.now()-d.timer.start>90000))d.timer.start=0
+ if(d.held)d.held.start=0
  return d
  }catch{
  try{localStorage.setItem(dataKey+'.recovery.'+Date.now(),raw);localStorage.removeItem(dataKey)}catch{}
@@ -80,6 +85,12 @@ async function decodeStudy(value){
 function refreshStudy(){
  if(page===1&&!D.subjects.includes(cat))cat=D.subjects[0]||''
  if(dlg.open){dlg.addEventListener('close',()=>{if(!page&&!dlg.open)render()},{once:true});return}
+ if(!page){
+  const focused=$('main :focus')?.id
+  render()
+  if(focused)document.getElementById(focused)?.focus({preventScroll:true})
+  return
+ }
  if(page!==14&&!(quiz&&page===5)&&!$('main input:focus,main textarea:focus,main select:focus,main video,main #player'))render()
 }
 async function runSync(c){
@@ -171,10 +182,47 @@ async function fileStore(action,id,file){
  return id===key?pdf:ink
 }
 window.addEventListener('online',()=>queueSync(true))
+// One tab advances the clock. Sibling dashboards mirror it without writing
+// extra sessions or pausing the original tab when they open and close.
+let lastSignal=0
+function shareTimer(force=false){
+ const t=D.timer
+ if(!timerBus||!ownsClock(t)||!t.start)return
+ const second=Math.floor(t.ms/1000)
+ if(!force&&second===lastSignal)return
+ lastSignal=second
+ timerBus.postMessage({key:dataKey,run:t.run,ms:t.ms,start:t.start,buckets:t.buckets})
+}
+function askTimer(){
+ const t=D.timer
+ if(t?.start&&!ownsClock(t))timerBus?.postMessage({key:dataKey,run:t.run,request:true})
+}
+if(timerBus)timerBus.onmessage=({data})=>{
+ const t=D.timer
+ if(!t?.start||data?.key!==dataKey||t.run!==data.run)return
+ if(data.request){shareTimer(true);return}
+ if(ownsClock(t)||!Number.isFinite(data.ms)||!Number.isFinite(data.start)||data.ms<t.ms||data.start<t.start)return
+ Object.assign(t,{ms:data.ms,start:data.start,buckets:data.buckets})
+ if(!document.hidden)tick()
+}
 window.addEventListener('storage',e=>{
- if(e.key===dataKey&&e.newValue){try{D=JSON.parse(e.newValue)}catch{return}refreshStudy();queueSync()}
+ if(e.key!==dataKey||!e.newValue||localStorage.getItem(dataKey)!==e.newValue)return
+ try{
+  const next=JSON.parse(e.newValue)
+  const old=D.timer,t=next.timer
+  if(next.held)next.held.start=0
+  const sameRun=old?.start&&t?.start&&t.run&&t.run===old.run
+  if(sameRun){
+   if(t.ms<=old.ms)Object.assign(t,{ms:old.ms,start:old.start,buckets:old.buckets})
+   if(ownsClock(old)){Object.assign(old,t);next.timer=old}
+  }
+  const checkpointOnly=sameRun&&equal({...D,timer:null},{...next,timer:null})
+  D=next
+  if(checkpointOnly){tick();return}
+ }catch{return}
+ refreshStudy();queueSync();askTimer()
 })
-window.addEventListener('focus',()=>{queueSync(true);if(!page&&!dlg.open)render()})
+window.addEventListener('focus',()=>{queueSync(true);updateDay();askTimer()})
 
 
 function save(quiet=false){try{
@@ -185,7 +233,7 @@ function save(quiet=false){try{
 
 function toast(s){let el=$('output');el.textContent=s;el.hidden=false;clearTimeout(toastId);toastId=setTimeout(()=>el.hidden=true,3400)}
 function icon(i){return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${(icons[i]||icons.Circle).map(([k,a])=>'<'+k+' '+Object.entries(a).map(([p,v])=>p+'="'+v+'"').join(' ')+'/>').join('')}</svg>`}
-const B=(label,cmd,cls='',ic='')=>`<button type="button" class="${cls}" data-do="${esc(cmd)}" aria-label="${esc(label||ic)}">${ic?icon(ic):''}${esc(label)}</button>`,plain=(i,c)=>B('',c,'plain',i),panel=(body,c='')=>`<section class="panel ${c}">${body}</section>`,title=(s,i='',right='')=>`<div class="title">${i?icon(i):''}<span class="grow">${esc(s)}</span>${right}</div>`,track=n=>`<div class="track" role="meter" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.min(+n||0,100))}"><div style="width:${Math.max(0,Math.min(+n||0,100))}%"></div></div>`,ring=(n,txt='',size=6,fill='')=>`<div class="ring" style="--size:${size}rem;--fill:conic-gradient(${fill||'var(--progress), var(--progress) '+Math.min(n,100)+'%,var(--track) 0'})"><div><b>${n}%</b>${txt?'<small>'+txt+'</small>':''}</div></div>`,tag=(t,i=0)=>`<span class="tag" style="--c:${colors[i%8]}">${esc(t)}</span>`,tabs=(list,active,cmd='filter',big='')=>`<div class="tabs ${big}">${list.map((t,i)=>B(t,cmd+':'+i,t===active?'active':'')).join('')}</div>`,opts=(list,v)=>list.map(t=>`<option ${t==v?'selected':''}>${esc(t)}</option>`).join(''),square=(i,n=0)=>`<span class="square" style="--c:${colors[n%8]}">${icon(i)}</span>`
+const B=(label,cmd,cls='',ic='')=>`<button type="button" class="${cls}" data-do="${esc(cmd)}" aria-label="${esc(label||ic)}">${ic?icon(ic):''}${esc(label)}</button>`,plain=(i,c)=>B('',c,'plain',i),panel=(body,c='')=>`<section class="panel ${c}">${body}</section>`,title=(s,i='',right='')=>`<div class="title">${i?icon(i):''}<span class="grow">${esc(s)}</span>${right}</div>`,track=(n,label='Progress')=>`<div class="track" role="meter" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0,Math.min(+n||0,100))}"><div style="width:${Math.max(0,Math.min(+n||0,100))}%"></div></div>`,ring=(n,txt='',size=6,fill='')=>`<div class="ring" style="--size:${size}rem;--fill:conic-gradient(${fill||'var(--progress), var(--progress) '+Math.min(n,100)+'%,var(--track) 0'})"><div><b>${esc(StudyProgress.label(n))}</b>${txt?'<small>'+txt+'</small>':''}</div></div>`,tag=(t,i=0)=>`<span class="tag" style="--c:${colors[i%8]}">${esc(t)}</span>`,tabs=(list,active,cmd='filter',big='')=>`<div class="tabs ${big}">${list.map((t,i)=>B(t,cmd+':'+i,t===active?'active':'')).join('')}</div>`,opts=(list,v)=>list.map(t=>`<option ${t==v?'selected':''}>${esc(t)}</option>`).join(''),square=(i,n=0)=>`<span class="square" style="--c:${colors[n%8]}">${icon(i)}</span>`
 const metrics=(rows,progress)=>`<div class="metrics">${rows.map(([label,n,i,c],k)=>panel(square(i,c??k)+`<div><b>${esc(n)}</b>${esc(label)}</div>`,'metric')).join('')}${progress?panel(ring(progress[1],'',4.65)+`<div class="grow">${progress[0]}${track(progress[1])}</div>`,'metric wide'):''}</div>`
 const dateBtn=()=>B(new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),'go:13','date pill','CalendarDays'),top=(desc,right='',name=names[page])=>`<div class="top">${icon(glyph[page])}<div class="grow"><h1>${name}</h1><p>${desc}</p></div><div class="flex">${right}</div></div>`
 function modal(t,html,large=false){dlg.className=large?'large':'';dlg.innerHTML=title(t,'',plain('X','close'))+html;if(!dlg.open)dlg.showModal()}
@@ -224,37 +272,178 @@ function placeBrand(){
 }
 narrow.addEventListener('change',placeBrand)
 let resourcePlaylist=false
-function go(n){if(+n===8)weeksShown=6;if(page===9){stopSpeech();abortMic();spokenDraft=false;voiceTurn=false}weekChoice='';customRange=false;historyDay='';resourcePlaylist=false;document.body.classList.remove('compactNav');if(+n!==12&&focusMode){focusMode=false;document.body.classList.remove('focused');if(document.fullscreenElement)document.exitFullscreen()}dlg.close();page=+n;if(page===12&&D.timer)tool=+!!D.timer.watch;if(!page||page===8){period=7;rangeEnd=day()}cat=page==1?(D.subjects.includes('JavaScript')?'JavaScript':D.subjects[0]||''):'';filter=page==11?'General':'All';view=sort=chosen='';month=0;$('main').scrollTop=0;render()}
-function theme(){let root=document.documentElement;root.className=D.theme=='Light'?'light':'';root.removeAttribute('style');Object.entries(D.style).forEach(([k,v])=>root.style.setProperty('--'+k,v))}
-function render(){
+document.addEventListener('click',e=>{
+ if(narrow.matches&&$('aside.open')&&!e.target.closest('aside,[data-do="menu"]')){closeNav();e.stopPropagation();e.preventDefault()}
+},true)
+// Keep only an opaque entry ID in browser history. The study data and UI
+// state stay in this tab. A new account starts a fresh navigation stack.
+const navigation=(()=>{
+ let token,stack,index,browser
+ function mark(i){return {studyHub:token,position:i}}
+ function reset(){
+  token=uid();stack=[{page:0}];index=0
+  try{
+   history.replaceState(mark(0),'')
+   history.scrollRestoration='manual'
+   browser=true
+  }catch{browser=false}
+ }
+ function snapshot(){
+  return {page,filter,cat,sort,view,chosen,month,period,rangeEnd,customRange,historyDay,weekChoice,
+   detail,metric,week,selectedYear,weeksShown,tool,resourcePlaylist,date:today,
+   main:$('main').scrollTop,subjects:subjectPosition(),sidebar:$('.menuScroll')?.scrollTop||0,query:$('#local')?.value,
+   scroll:all('main .tri>*,main .topicScroll,.sheetArea,.legend').map(el=>el.scrollTop),
+   expanded:all('.topicScroll details').map(el=>el.open)}
+ }
+ function push(next){
+  if(page===next)return
+  stack[index]=snapshot()
+  stack.splice(index+1)
+  stack.push({page:next})
+  index++
+  if(browser)try{history.pushState(mark(index),'')}catch{browser=false}
+ }
+ function move(pos){
+  if(!stack[pos]||pos===index)return
+  stack[index]=snapshot()
+  index=pos
+  const s=stack[pos]
+  go(s.page,s)
+  if(s.query&&$('#local')){
+   $('#local').value=s.query
+   $('#local').dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  all('.topicScroll details').forEach((el,i)=>{if(s.expanded?.[i]!=null)el.open=s.expanded[i]})
+  all('main .tri>*,main .topicScroll,.sheetArea,.legend').forEach((el,i)=>el.scrollTop=s.scroll?.[i]||0)
+  restoreSubjects($('.tri .scrollItems'),s.subjects)
+  $('main').scrollTop=s.main||0
+  menuY=s.sidebar||0
+  $('.menuScroll').scrollTop=menuY
+  pinNav()
+ }
+ function back(){
+  if(index===0)return go(0)
+  if(browser&&history.state?.studyHub===token)history.back()
+  else move(index-1)
+ }
+ window.addEventListener('popstate',e=>{
+  if(e.state?.studyHub!==token||e.state.position===index)return
+  if(dlg.open||$('aside.open')){
+   dlg.close();closeNav()
+   history.go(index-e.state.position)
+   return
+  }
+  move(e.state.position)
+ })
+ function button(){
+  const previous=names[stack[index-1]?.page]||names[0]
+  return '<button type="button" class="backNav plain" data-do="back" aria-label="Back" title="Back to '+previous+'">'+icon('ArrowLeft')+'<span>Back</span></button>'
+ }
+ reset()
+ return {reset,push,back,button,get canBack(){return index>0}}
+})()
+function go(n,restore=null){
+ n=Number(n)
+ if(!Number.isInteger(n)||!names[n])return
+ if(!restore)navigation.push(n)
+ if(page===9){stopSpeech();abortMic();spokenDraft=false;voiceTurn=false}
+ document.body.classList.remove('compactNav')
+ if(n!==12&&focusMode){
+  focusMode=false
+  document.body.classList.remove('focused')
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+ }
+ dlg.close()
+ page=n
+ if(page===8)weeksShown=restore?.weeksShown||6
+ if(page===12)tool=D.timer?+!!D.timer.watch:restore?.tool??tool
+ const sameDay=restore?.date===today
+ weekChoice=sameDay?restore.weekChoice:''
+ customRange=sameDay?restore.customRange:false
+ historyDay=sameDay?restore.historyDay:''
+ resourcePlaylist=!!restore?.resourcePlaylist
+ if(!page||page===8){period=sameDay?restore.period:7;rangeEnd=sameDay?restore.rangeEnd:today}
+ if(page===8&&restore)({detail,metric,week,selectedYear}=restore)
+ cat=restore?.cat||''
+ if(page===1&&!D.subjects.includes(cat))cat=D.subjects.includes('JavaScript')?'JavaScript':D.subjects[0]||''
+ filter=restore?.filter||(page===11?'General':'All')
+ view=restore?.view||''
+ sort=restore?.sort||''
+ chosen=restore?.chosen||''
+ month=restore?.month||0
+ $('main').scrollTop=0
+ render()
+}
+const appearance={light:true,design:'neo'}
+function theme(){
+ const root=document.documentElement
+ root.classList.toggle('light',appearance.light)
+ StudyLooks.select(root,appearance.design)
+}
+let menuY=0
+function keepMenuPosition(){
+ const list=$('.menuScroll')
+ if(!list?.clientHeight)return
+ list.scrollTop=menuY
+ const selected=list.querySelector('.active')
+ if(!selected)return
+ const r=selected.getBoundingClientRect(),container=list.getBoundingClientRect()
+ if(r.bottom>container.bottom)list.scrollTop+=r.bottom-container.bottom
+ else if(r.top<container.top)list.scrollTop-=container.top-r.top
+ menuY=list.scrollTop
+}
+// The subject list is a separate scroll container. Its vertical offset on
+// desktop and horizontal offset on smaller screens belong to the reader,
+// independently of which topic is open or selected.
+function subjectPosition(){
+ const row=$('main .tri .scrollItems')
+ if(!row)return null
+ return {top:row.scrollTop,left:row.scrollLeft,axis:getComputedStyle(row).flexDirection}
+}
+function restoreSubjects(row,position){
+ if(!row||!position||position.axis!==getComputedStyle(row).flexDirection)return false
+ row.scrollTo({left:position.left,top:position.top,behavior:'instant'})
+ return true
+}
+function render({revealSubject=false}={}){
+ if($('.menuScroll')?.clientHeight)menuY=$('.menuScroll').scrollTop
+ progressView=null
  if(micSession)abortMic()
 const topicOffset=$('.topicScroll')?.scrollTop||0
-const subjectScroll=page===6?$('.resGroups')?.scrollTop:0
-const keep=page===1&&document.body.dataset.page==='1'&&$('main .tri')&&$('main .tri').dataset.subject===cat
-const panels=()=>all('main,main .tri>*,aside')
+const samePage=String(page)===document.body.dataset.page
+const subjectScroll=samePage&&!revealSubject?subjectPosition():null
+const syllabusY=page===1&&subjectScroll?$('main').scrollTop:null
+const keep=page===1&&samePage&&$('main .tri')?.dataset.subject===cat
+const panels=()=>all('main,main .tri>*,.menuScroll')
 const positions=keep&&panels().map(e=>e.scrollTop),query=keep&&$('#local')?.value
 const opened=keep&&new Map(all('main details').map(e=>[e.querySelector('summary').firstChild.textContent,e.open]))
 document.body.dataset.page=page;
-theme();let light=D.theme=='Light',art=light?'-light':'',pending=D.tasks.filter(x=>x.status!='Completed').length
-$('header').innerHTML=plain('Menu','menu').replace('plain','plain mobile')+`<button class="plain brand" data-do="go:0"><img src="art/cap-clean.png"><div>StudyHub <span class="cyan">Pro</span> <span class="version">3.0</span><small>Learn · Plan · Track · Grow</small></div></button><div class="flex search">${icon('Search')}<input id="search" placeholder="Search syllabus, notes, tasks, resources..."><kbd>Ctrl + K</kbd></div>`+B('AI','go:9','ai end','Sparkles')+`<button class="plain" style="position:relative" data-do="alerts" aria-label="Notifications">${icon('Bell')}<span class="bubble" hidden></span></button>`+B('','mode','yellow',light?'Moon':'Sun').replace(/aria-label="[^"]*"/,'aria-label="'+(light?'Use dark theme':'Use light theme')+'"')+`<button class="profile" data-do="profile"></button>`
+theme();let light=appearance.light,art=light?'-light':'',pending=D.tasks.filter(x=>x.status!='Completed').length
+$('header').innerHTML=plain('Menu','menu').replace('plain','plain mobile')+`<button class="plain brand" data-do="go:0"><img alt="" src="art/cap-clean.png"><div>StudyHub <span class="cyan">Pro</span> <span class="version">3.0</span><small>Learn · Plan · Track · Grow</small></div></button><div class="flex search">${icon('Search')}<input id="search" aria-label="Search StudyHub" placeholder="Search syllabus, notes, tasks…"><kbd>Ctrl + K</kbd></div>`+B('AI','go:9','ai end','Sparkles')+`<button class="plain" style="position:relative" data-do="alerts" aria-label="Notifications">${icon('Bell')}<span class="bubble" hidden></span></button>`+B('','mode','yellow',light?'Moon':'Sun').replace(/aria-label="[^"]*"/,'aria-label="'+(light?'Use dark theme':'Use light theme')+'"')+`<button class="profile" data-do="profile"></button>`
+if(page||navigation.canBack)$('header .brand').insertAdjacentHTML('afterend',navigation.button())
 inbox.scan();placeBrand();paintProfile();$('.profile').title=syncLabel
 $('aside').className='';menuPosition()
-$('aside').innerHTML=[0,1,2,14,3,12,13,4,5,6,7,8,9,10,11].map(i=>B(names[i],'go:'+i,'nav '+(i==page?'active':''),glyph[i]).replace('</button>',i==3?'<span class="badge">'+pending+'</span></button>':'</button>')).join('')+`<img class="cardart" alt="StudyHub Learn Practice Grow" src="art/card${art}.webp">`
+$('aside').innerHTML='<nav class="menuScroll" aria-label="Study pages">'+[0,1,2,14,3,12,13,4,5,6,7,8,9,10,11].map(i=>B(names[i],'go:'+i,'nav '+(i==page?'active':''),glyph[i]).replace('</button>',i==3?'<span class="badge">'+pending+'</span></button>':'</button>')).join('')+`</nav><img class="cardart" alt="StudyHub Learn Practice Grow" src="art/card${art}.webp">`
+$('.menuScroll .active')?.setAttribute('aria-current','page')
+keepMenuPosition()
 $('main').innerHTML=[dashboard,syllabus,library,library,library,quizzes,resources,projects,analytics,assistant,library,settings,timer,calendarPage,padPage][page]()
 if(page===6&&!cat)resourcePlaylist=false
-if(page===6&&subjectScroll)$('.resGroups').scrollTop=subjectScroll
 if(page===11)wheelRow($('main .tabs.big'))
-if(page===11)document.querySelector('main .tabs.big .active')?.scrollIntoView({block:'nearest',inline:'nearest'});$('#search').oninput=e=>{if(e.target.value)searchAll(e.target.value)}
+if(page===11)document.querySelector('main .tabs.big .active')?.scrollIntoView({block:'nearest',inline:'nearest'});$('#search').onclick=()=>searchAll();$('#search').oninput=e=>{if(e.target.value)searchAll(e.target.value)}
 if(page==2)showPdf().catch(()=>toast('Unable to open this PDF in the current browser.'))
 if(page===1&&$('main .tri')){
  $('main .tri').dataset.subject=cat
  if(keep){
  if(query&&$('#local')){$('#local').value=query;$('#local').dispatchEvent(new Event('input',{bubbles:true}))}
- for(let el of all('main details')){let key=el.querySelector('summary').firstChild.textContent;if(!query&&opened.has(key)&&filter==='All')el.open=opened.get(key)}
- panels().forEach((e,i)=>e.scrollTop=positions[i]||0)
+ for(let el of all('main details')){let key=el.querySelector('summary').firstChild.textContent;if(!query&&opened.has(key))el.open=opened.get(key)}
  }
 }
-pinNav();setupPanels();if(keep&&$('.topicScroll'))$('.topicScroll').scrollTop=topicOffset;if(page===14)mountPad()
+setupPanels(subjectScroll)
+if(keep){
+ panels().forEach((e,i)=>e.scrollTop=positions[i]||0)
+ if($('.topicScroll'))$('.topicScroll').scrollTop=topicOffset
+}else if(syllabusY!==null)$('main').scrollTop=syllabusY
+pinNav();updateScene();if(page===14)mountPad()
 tick();scheduleTick()
 }
 function goalPercent(minutes,target){
@@ -262,35 +451,21 @@ function goalPercent(minutes,target){
  return Math.min(100,Math.floor((minutes*100/target+1e-9)*10)/10)
 }
 function workspace(){return D}
-function totals(today=day(),D=workspace()){
- const rows=studyRows(),dates=new Set(),month=today.slice(0,7)
- let minutes=0,monthly=0,streak=0
- for(const row of rows){
-  if(!(row.minutes>0)||row.date>today)continue
-  dates.add(row.date)
-  if(row.date===today)minutes+=+row.minutes
-  if(row.date.startsWith(month))monthly+=+row.minutes
- }
- while(dates.has(shift(today,-streak)))streak++
- return {minutes,monthly,goal:goalPercent(minutes,D.goal*60),streak,days:[...dates].filter(d=>d.startsWith(month)).length}
+function totals(date=day(),D=workspace()){
+ const saved=StudyProgress.preview(StudyProgress.recorded(D.sessions,date,shift))
+ return {minutes:saved.time/60000,monthly:saved.monthly/60000,goal:goalPercent(saved.time,Number(D.goal)*3600000),streak:saved.streak,days:saved.days}
 }
-const timeSlot=hour=>Math.floor(Math.max(0,Math.min(23,Number(hour)||0))/6)
+const timeSlot=StudyProgress.slot
 function slotBars(values,scale){
  const labels=['Night','Morning','Afternoon','Evening']
  const times=['00–06','06–12','12–18','18–24']
- return values.map((v,i)=>`<div class="timeRow"><span>${labels[i]} <small>${times[i]}</small></span>${track(goalPercent(v,scale))}<b>${hms(v*60000)}</b></div>`).join('')
+ return values.map((v,i)=>`<div class="timeRow"><span>${labels[i]} <small>${times[i]}</small></span>${track(StudyProgress.ratio(v,scale),labels[i])}<b>${hms(v*60000)}</b></div>`).join('')
 }
 function timeBreakdown(today,D){
- const values=[0,0,0,0]
- for(const row of studyRows()){
-  if(row.date!==today)continue
-  values[timeSlot(row.hour)]+=Number(row.minutes)||0
- }
- const total=sum(values),scale=D.goal*60||1440
- const bars=slotBars(values,scale)
- return panel(title('Study Time Analytics','ChartColumnIncreasing',tag(hms(total*60000),2))+
- `<small>${fmt(today)} by time of day · ${D.goal?'Daily goal · '+D.goal+'h':'24h scale · Set a goal to track progress'}</small>
- <div class="timeRows">${bars}</div><small>Manual entries count in their selected start hour.</small>`,'breakdown')
+ const bars=slotBars([0,0,0,0],D.goal*60||1440)
+ return panel(title('Time of day','ChartColumnIncreasing',tag('00:00:00',2))+
+ `<small>${fmt(today)} · ${D.goal?'Daily goal · '+D.goal+'h':'24h scale'}</small>
+ <div class="timeRows">${bars}</div>`,'breakdown')
 }
 let weekChoice='',customRange=false
 const mondayFirst=()=>localStorage.getItem(dataKey+'.mondayFirst')==='1'
@@ -304,38 +479,160 @@ function weekCaption(first){
  const dates=[...new Set([current,first,...studyRows().filter(x=>x.minutes>0&&x.date<=day()).map(x=>weekStart(x.date))])].sort().reverse()
  return '<div class="weekTools"><label>History <select id="weekHistory">'+dates.map(d=>'<option value="'+esc(d)+'" '+(first===d?'selected':'')+'>'+(d===current?'This week · ':'')+esc(span(d))+'</option>').join('')+'</select></label><select aria-label="Week starts on" id="weekStarts">'+opts(['Sun – Sat','Mon – Sun'],mondayFirst()?'Mon – Sun':'Sun – Sat')+'</select></div>'
 }
-function chartEnd(){return rangeEnd}
-function chart(rangeEnd=chartEnd(),D=workspace()){
- const target=D.goal*60,n=Math.min(period,period>7?(page===8||$('main').clientWidth<820?5:8):7)
+function chart(end=rangeEnd,D=workspace()){
+ const target=Number(D.goal)*60||0
+ const columns=Math.min(period,period>7?(page===8||$('main').clientWidth<820?5:8):7)
  const calendarWeek=page===0&&period===7&&!customRange
- if(calendarWeek)rangeEnd=shift(weekChoice||weekStart(historyDay||day()),6)
- const first=shift(rangeEnd,1-period),days=new Map(),points=[]
- for(let {date,minutes} of studyRows())if(date>=first&&date<=rangeEnd)days.set(date,(days.get(date)||0)+Number(minutes))
- for(let i=0;i<n;i++){
-  let l=Math.floor(i*period/n),r=Math.floor((i+1)*period/n)-1,start=shift(first,l),end=shift(first,r),m=0
-  for(let [date,v] of days)if(date>=start&&date<=end)m+=v
-  m/=r-l+1
-  const label=new Date(end+'T12:00').toLocaleDateString('en-GB',period<=7?{weekday:'short'}:{day:'numeric',month:'short'})
-  points.push({m,label,name:start===end?pretty(end):fmt(start)+' – '+fmt(end)+' average'})
+ if(calendarWeek)end=shift(weekChoice||weekStart(historyDay||today),6)
+ const first=shift(end,1-period)
+ const data=page===0?progressView.base:StudyProgress.recorded(studyRows(),end,shift)
+ const groups=StudyProgress.bins(data.totals,first,period,columns,shift)
+ for(const b of groups){
+  b.label=new Date(b.end+'T12:00').toLocaleDateString('en-GB',period<=7?{weekday:'short'}:{day:'numeric',month:'short'})
+  b.name=b.start===b.end?pretty(b.end):fmt(b.start)+' – '+fmt(b.end)+' average'
  }
- return (calendarWeek?weekCaption(first):"")+`<div class="chartCaption"><small>${period>n?'Daily average by period':'Daily total'}</small><small>${target?'Goal '+D.goal+'h / day':'Auto scale · No goal'}</small></div>`+plotPoints(points,target)
+ if(page===0)progressView.graph={groups,target}
+ const points=StudyProgress.series(groups,new Map())
+ const mode=period>columns?'Daily average':'Daily total'
+ return (calendarWeek?weekCaption(first):'')+`<div class="chartCaption"><small>${mode}</small><small id="liveChart" hidden></small><small>${target?'Goal '+D.goal+'h / day':'Auto scale'}</small></div>`+plotPoints(points,target)
 }
+const gridSteps=[0,.25,.5,.75,1]
+function pointTime(m){return m>0&&m<1/60-1e-9?'<1s':hms(m*60000)}
 function plotPoints(points,target){
- const scale=Math.max(target||0,1,...points.map(x=>x.m))
- const axis=k=>scale<60?+(scale*k).toFixed(2)+'m':+(scale*k/60).toFixed(2)+'h'
- return `<div class="plot">${[0,.25,.5,.75,1].map(k=>`<div class="guide" style="bottom:${k*100}%"><span>${axis(k)}</span></div>`).join('')}${target?`<i class="goalLine" style="bottom:${target*100/scale}%"></i>`:''}${points.map(({m,label,name})=>`<div class="point" tabindex="0" title="${name} · ${hms(m*60000)}" aria-label="${name} · ${hms(m*60000)}"><i class="bar9" style="height:${goalPercent(m,scale)}%;min-height:${m?4:0}px"></i><span>${label}</span><b>${hms(m*60000)}</b></div>`).join('')}</div>`
+ const scale=StudyProgress.scale(points,target)
+ const grid=gridSteps.map(k=>`<div class="guide" style="bottom:${k*100}%"><span>${StudyProgress.axis(scale,k)}</span></div>`).join('')
+ const line=target?`<i class="goalLine" ${target>scale?'hidden':''} style="bottom:${StudyProgress.ratio(target,scale)}%"></i>`:''
+ const bars=points.map(({m,label,name})=>{
+  const time=pointTime(m),help=esc(name+' · '+time)
+  return `<div class="point" role="img" tabindex="0" title="${help}" aria-label="${help}"><i class="bar9" style="height:${StudyProgress.ratio(m,scale)}%;min-height:${m>0?3:0}px"></i><span>${esc(label)}</span><b>${esc(time)}</b></div>`
+ }).join('')
+ return '<div class="plot">'+grid+line+bars+'</div>'
 }
 function timerSummary(){
- const {minutes,goal}=totals(),groups=new Map()
- for(const x of studyRows())if(x.date===today)groups.set(x.subject,(groups.get(x.subject)||0)+Number(x.minutes))
- return `<div class="flex between"><b>${hms(minutes*60000)} studied</b><span>${D.goal?goal+'% of '+D.goal+'h':B('Set goal','goals','pill')}</span></div>${D.goal?track(goal):''}
- ${[...groups].map(([s,m])=>`<div class="flex between subjectTime"><span>${esc(s)}</span><b>${hms(m*60000)}</b></div>`).join('')}`
+ const names=new Set(progressView.base.subjects.keys())
+ for(const draft of [D.timer,D.held])if(draft)names.add(draft.subject||'General')
+ progressView.subjects=[...names]
+ return `<div class="flex between"><b id="timerTotal"></b>${D.goal?'<span id="timerGoal"></span>':B('Set goal','goals','pill')}</div>${track(0,D.goal?'Daily goal':'24 hour scale')}
+ ${progressView.subjects.map(s=>`<div class="flex between subjectTime"><span>${esc(s)}</span><b></b></div>`).join('')}`
 }
 
+// Only update changing values. The controls, chart points and open dialogs
+// stay mounted while the timer runs, so a tick never changes focus or scroll.
+let progressView=null
+function startProgressView(date,goal,monthTarget=0){
+ progressView={base:StudyProgress.recorded(studyRows(),date,shift),goal:Number(goal)*3600000||0,monthTarget}
+}
+function setText(el,value){
+ if(el&&el.textContent!==value)el.textContent=value
+}
+function setMeter(el,p){
+ if(!el||el.getAttribute('aria-valuenow')===String(p))return
+ el.setAttribute('aria-valuenow',p)
+ el.firstElementChild.style.width=p+'%'
+}
+function refreshBars(graph,state,label){
+ const points=StudyProgress.series(graph.groups,state.extra)
+ const max=StudyProgress.scale(points,graph.target)
+ const plot=$('.home .plot')
+ if(!plot)return
+ const caption=$('#liveChart'),point=points.find(p=>p.live)
+ caption.hidden=!point
+ if(point)setText(caption,label+' · '+pointTime(point.m))
+ if(max!==graph.last){
+  plot.querySelectorAll('.guide span').forEach((el,i)=>setText(el,StudyProgress.axis(max,gridSteps[i])))
+  const goalLine=plot.querySelector('.goalLine')
+  if(goalLine){
+   goalLine.hidden=graph.target>max
+   goalLine.style.bottom=StudyProgress.ratio(graph.target,max)+'%'
+  }
+  graph.last=max
+ }
+ plot.querySelectorAll('.point').forEach((el,i)=>{
+  const p=points[i],time=pointTime(p.m)
+  const hint=p.name+' · '+time+(p.live?' · '+label:'')
+  if(el.title!==hint){
+   el.title=hint
+   el.setAttribute('aria-label',hint)
+   setText(el.querySelector('b'),time)
+  }
+  el.classList.toggle('withDraft',p.live)
+  const bar=el.querySelector('.bar9')
+  const height=StudyProgress.ratio(p.m,max)+'%'
+  if(bar.style.height!==height)bar.style.height=height
+  bar.style.minHeight=p.m>0?'3px':'0px'
+ })
+}
+function paintProgress(){
+ const view=progressView
+ if(!view||![0,12].includes(page))return
+ const current=view.base.date===today
+ const t=current?D.timer:null
+ const drafts=current?[D.timer,D.held].filter(Boolean):[]
+ const stamp=drafts.map(x=>[x.noticeId,x.start?'run':'idle',Math.floor(x.ms/1000),x.ms>=Math.round(x.goal*60000)].join('/')).join('|')
+ if(view.stamp===stamp)return
+ view.stamp=stamp
+ const state=StudyProgress.preview(view.base,drafts.flatMap(liveRows))
+ const p=StudyProgress.ratio(state.time,view.goal||86400000)
+ const label=t?.start?'Live':'Unsaved'
+ if(page===12){
+  setText($('#timerTotal'),hms(state.time)+(state.extra.has(today)?' · '+label:' studied'))
+  setText($('#timerGoal'),StudyProgress.label(p)+' of '+D.goal+'h')
+  setMeter($('#todayLive .track'),p)
+  all('#todayLive .subjectTime b').forEach((el,i)=>{
+   const name=view.subjects[i]
+   setText(el,hms((view.base.subjects.get(name)||0)+(state.bySubject.get(name)||0)))
+  })
+  return
+ }
+ setText($('#studyTime'),hms(state.time))
+ const ring=$('.goalCard .ring')
+ ring.style.setProperty('--fill','conic-gradient(var(--progress) 0 '+p+'%,var(--track) 0)')
+ setText(ring.querySelector('b'),StudyProgress.label(p))
+ setMeter($('.goalCard .track'),p)
+ if(t){
+  const limit=Math.round(t.goal*60000)
+  const complete=!t.watch&&t.ms>=limit
+  syncFocusControl(t)
+  setText($('#liveDuration'),hms(t.watch?t.ms:Math.ceil((limit-t.ms)/1000)*1000))
+  setText($('#timerState'),complete?'Complete · Save':(t.start?'Live':'Paused')+(t.watch?' · Stopwatch':' · '+StudyProgress.label(StudyProgress.ratio(t.ms,limit))))
+  setMeter($('.sessionCard .track'),StudyProgress.ratio(t.ms,limit))
+ }
+ setText($('#streakDays'),state.streak+(state.streak===1?' Day':' Days'))
+ setText($('#streakLabel'),state.streak?'Consecutive days':'Start a session')
+ setText($('#goalLeft'),hms(Math.ceil(Math.max(0,view.goal-state.time)/1000)*1000))
+ setText($('.breakdown .title .tag'),hms(state.time))
+ all('.breakdown .timeRow').forEach((el,i)=>{
+  setText(el.querySelector('b'),hms(state.slots[i]))
+  setMeter(el.querySelector('.track'),StudyProgress.ratio(state.slots[i],view.goal||86400000))
+ })
+ const dateNumber=Number(view.base.date.slice(8))
+ setText($('#monthTime'),hms(state.monthly))
+ setText($('#monthAverage'),hms(state.monthly/dateNumber))
+ setText($('#monthProgress'),StudyProgress.label(StudyProgress.ratio(state.monthly,view.monthTarget))+' of monthly goal')
+ setText($('#consistency'),percent(state.days,dateNumber)+'%')
+ refreshBars(view.graph,state,label)
+}
+function recentActivity(){
+ if(quiz)return B('Resume quiz · '+(quiz.i+1)+' / '+quiz.list.length,'go:5','nextTask','Play')
+ if(!latestActivity)return ''
+ const {key,id,action}=latestActivity
+ if(key==='subjects'){
+  const index=D.subjects.indexOf(id)
+  return index<0?'':B('Subject added · '+id,'locateSubject:'+index,'nextTask','Layers')
+ }
+ const item=D[key].find(x=>(x.id??x.title)===id)
+ if(!item)return ''
+ if(key==='sessions')return B('Study saved · '+hms(item.minutes*60000),'go:8','nextTask','Timer')
+ if(key==='attempts')return B('Quiz · '+item.score+' / '+item.total+' correct','go:5','nextTask','CircleHelp')
+ const state=key==='projects'?item.progress+'%':action
+ const destination=key==='topics'?'locate:topics:'+id:key==='notes'?'show:notes:'+id:'edit:'+key+':'+id
+ return '<button class="plain nextTask latestActivity" data-do="'+esc(destination)+'">'+icon(glyph[keys.indexOf(key)])+
+  '<span class="ellipsis">'+esc(labels[key]+' '+state+' · '+item.title)+'</span>'+icon('ChevronRight')+'</button>'
+}
 function priorities(minutes,today,D,snap){
  let left=Math.ceil(Math.max(0,D.goal*60-minutes)*60-1e-7)/60,pending=D.tasks.filter(x=>x.status!=='Completed'),due=D.revision.filter(x=>x.date<=today&&x.status!=='Completed')
  return panel(title(fmt(today)+'’s focus','Crosshair',B('Plan','go:13','pill','CalendarDays'))+
- `<div class="focusSummary"><div><small>${D.goal?'Time left':'Daily target'}</small><strong>${D.goal?hms(left*60000):B('Set goal','goals','plain')}</strong></div><div><small>Overdue tasks</small><strong>${snap?.late??pending.filter(x=>x.date<today).length}</strong></div></div>${B('Revision due · '+(snap?.due??due.length)+' topics','go:4','nextTask','RotateCw')}`)
+ `<div class="focusSummary"><div><small>${D.goal?'Time left':'Daily target'}</small><strong${D.goal?' id="goalLeft"':''}>${D.goal?hms(left*60000):B('Set goal','goals','plain')}</strong></div><div><small>Overdue tasks</small><strong>${snap?.late??pending.filter(x=>x.date<today).length}</strong></div></div>${B('Revision due · '+(snap?.due??due.length)+' topics','go:4','nextTask','RotateCw')}`+(today===day()?recentActivity():''))
 }
 let selectedYear=new Date().getFullYear()
 // Completed work belongs to the day the status changed, not the due date.
@@ -386,8 +683,8 @@ function weekGroups(ledger){
 const dateShort=d=>d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(2,4)
 function journalDay(d){
  const weekday=new Date(d.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long'})
- const progress=goalPercent(d.minutes,(d.goal||24)*60)
- const scale=d.goal?progress+'% of '+d.goal+'h':'24h scale'
+ const progress=StudyProgress.ratio(d.minutes,(d.goal||24)*60)
+ const scale=d.goal?esc(StudyProgress.label(progress))+' of '+d.goal+'h':'24h scale'
  return `<details class="journalDay" data-day="${d.date}">
  <summary><span class="dayStamp"><b>${weekday}</b><time datetime="${d.date}">${dateShort(d.date)}</time></span>
  <span class="dailyMeter"><span class="dailyNumbers"><strong>${hms(d.minutes*60000)}</strong><small>${d.live?'Live · ':''}${scale}</small></span>
@@ -406,7 +703,7 @@ function weekReport(first,active){
  ${title('Study Overview','ChartNoAxesCombined','<strong>'+hms(total*60000)+'</strong>')}
  ${plotPoints(points,0)}
  <div class="weekTotals"><span>${active.filter(d=>d.minutes>0).length} / 7 study days</span><span>${tasks} ${tasks===1?'task':'tasks'} done</span><span>${revisions} ${revisions===1?'revision':'revisions'} done</span></div>
- ${title('Study Time Analytics','ChartColumnIncreasing')}
+ ${title('Time of day','ChartColumnIncreasing')}
  <small>Daily totals · Tap a day for the time breakdown</small>
  ${active.map(journalDay).join('')}</section>`
 }
@@ -417,32 +714,7 @@ function studyJournal(){
  const intro=top('Weekly study time, completed tasks and revisions.',tools)
  const list=starts.slice(0,weeksShown).map(s=>weekReport(s,groups.get(s))).join('')
  const empty='<div class="journalEmpty"><p>Study time and completed work will appear here.</p>'+B('Start studying','go:12','primary','Timer')+'</div>'
- return intro+'<div class="studyJournal">'+(list||empty)+(starts.length>weeksShown?B('Show older weeks','olderWeeks','pill','ChevronDown'):'')+'</div>'
-}
-function refreshJournal(){
- const journal=$('.studyJournal')
- if(!journal)return
- const first=weekStart(today),card=journal.querySelector('[data-week="'+first+'"]')
- const active=weekGroups(studyLedger(first)).get(first)
- if(!active)return
- if(!card){journal.querySelector('.journalEmpty')?.remove();journal.insertAdjacentHTML('afterbegin',weekReport(first,active));return}
- const next=document.createElement('div')
- next.innerHTML=weekReport(first,active)
- const old=card.querySelector('[data-day="'+today+'"]'),updated=next.querySelector('[data-day="'+today+'"]')
- if(updated&&!old)card.querySelector('.journalDay').before(updated.cloneNode(true))
- for(const sel of ['.title strong','.weekTotals','.guide span','.point','.dailyNumbers','.dailyMeter .track','.timeRows']){
-  const nodes=card.querySelectorAll(sel),values=next.querySelectorAll(sel)
-  nodes.forEach((el,i)=>{
-   const fresh=values[i]
-   if(!fresh||el.isEqualNode(fresh))return
-   if(sel==='.point'){
-    el.title=fresh.title;el.setAttribute('aria-label',fresh.title)
-    el.querySelector('i').style.height=fresh.querySelector('i').style.height
-    el.querySelector('i').style.minHeight=fresh.querySelector('i').style.minHeight
-    el.querySelector('b').textContent=fresh.querySelector('b').textContent
-   }else el.replaceWith(fresh)
-  })
- }
+ return intro+'<label class="journalTools">Week starts on<select id="weekStarts">'+opts(['Sunday','Monday'],mondayFirst()?'Monday':'Sunday')+'</select></label><div class="studyJournal">'+(list||empty)+(starts.length>weeksShown?B('Show older weeks','olderWeeks','pill','ChevronDown'):'')+'</div>'
 }
 function yearPanel(){
  const ledger=studyLedger(),years=[...new Set([...ledger.keys()].map(date=>+date.slice(0,4)))].sort((a,b)=>b-a)
@@ -458,10 +730,26 @@ function yearPanel(){
  return panel(title('Year in focus','CalendarDays','<select style="width:auto" id="year9" aria-label="Year">'+opts(years,selectedYear)+'</select>')+'<p>'+hms(sum(entries.map(([,d])=>d.minutes))*60000)+' studied · '+entries.length+' active days · '+cards.length+' weeks</p><div class="weekCards">'+cards.join('')+'</div>','annual')
 }
 
-function subjectChart(snap){let groups=new Map(snap?.subjects||D.subjects.map(s=>[s,[0,0]]))
-if(!snap)for(const x of D.topics){let g=groups.get(x.subject);if(g){g[1]++;if(x.status==='Completed')g[0]++}}
-let rows=Array.from(groups,([s,[count,total]])=>[s,percent(count,total),count,total]).sort((a,b)=>b[1]-a[1]),n=snap?percent(...snap.topics):percent(done(D.topics),D.topics.length)
-if(!rows.length)return '<div class="flex blankChart">'+ring(0,'Overall',8.5)+'<div class="col"><p>No subjects yet</p>'+B('Add subject','groupAdd:subjects','pill cyan','Plus')+'</div></div>';return `<div class="flex" style="justify-content:space-evenly">${ring(n,'Overall',9.05)}<div class="legend">${rows.map(([t,v,count,total])=>`<div class="subjectStat"><div class="flex"><span class="grow">${esc(t)}</span><small>${count}/${total}</small><b>${v}%</b></div>${track(v)}</div>`).join('')}</div></div>`}
+function subjectChart(snap){
+ const groups=new Map(snap?.subjects||D.subjects.map(s=>[s,[0,0,0]]))
+ if(!snap)for(const x of D.topics){
+  const name=x.subject||'General'
+  if(!groups.has(name))groups.set(name,[0,0,0])
+  const counts=groups.get(name)
+  counts[1]++
+  if(x.status==='Completed')counts[0]++
+  if(x.status==='In Progress')counts[2]++
+ }
+ const rows=Array.from(groups,([name,[count,total,active=0]])=>({name,count,total,active,p:StudyProgress.ratio(count,total)}))
+ const focus=!snap&&latestActivity?.key==='topics'?find('topics',latestActivity.id)?.subject:
+  !snap&&latestActivity?.key==='subjects'?latestActivity.id:null
+ rows.sort((a,b)=>Number(b.name===focus)-Number(a.name===focus)||b.p-a.p)
+ const overall=StudyProgress.ratio(...(snap?.topics||[done(D.topics),D.topics.length]))
+ if(!rows.length)return '<div class="flex blankChart">'+ring(0,'Overall',8.5)+'<div class="col"><p>No subjects yet</p>'+B('Add subject','groupAdd:subjects','pill cyan','Plus')+'</div></div>'
+ return '<div class="flex subjectOverview" style="justify-content:space-evenly">'+ring(overall,'Overall',9.05)+'<div class="legend">'+rows.map(({name,count,total,active,p})=>
+  `<div class="subjectStat"><div class="flex"><span class="grow">${esc(name)}</span><small>${count}/${total}</small><b>${esc(StudyProgress.label(p))}</b></div>${track(p,name+' complete')}${active?'<small>'+active+' in progress</small>':''}</div>`
+ ).join('')+'</div></div>'
+}
 const periods=['7 Days','30 Days','3 Months','Custom'],rangeTabs=()=>tabs(periods,rangeEnd===today&&!customRange?periods[[7,30,90].indexOf(period)]||'Custom':'Custom','period')
 function monthDays(){
  const d=new Date()
@@ -500,23 +788,8 @@ function syncMarks(){
  }
  D.bookmarks=D.bookmarks.filter(b=>!b.origin||original(b)?.fav)
 }
-// Persist prior days of unfinished timers without changing the dial or counting them twice.
-function archiveElapsed(t){
- if(!t||!t.ms)return
- const closed=liveRows(t).filter(row=>row.date<day())
- for(const {live,...row} of closed){
-  const key=row.date+'@'+row.hour
-  const id='elapsed-'+(t.noticeId??=uid())+'-'+row.date+'-'+row.hour
-  const old=find('sessions',id)
-  if(old)old.minutes+=row.minutes
-  else D.sessions.unshift({...row,id})
-  t.archivedMs=(t.archivedMs||0)+Math.round(row.minutes*60000)
-  if(t.parts)delete t.parts[key]
-  if(t.buckets)delete t.buckets[key]
- }
-}
+// Unfinished sessions live only in the draft, including across midnight.
 function checkpoint(){
- archiveElapsed(D.timer);archiveElapsed(D.held)
  syncMarks()
  const id=day(),prev=D.daily.find(v=>v.id===id)
  const by=new Map(D.subjects.map(name=>[name,[0,0]]))
@@ -531,45 +804,110 @@ function checkpoint(){
   completed[k]=[...ids]
  }
  const record={id,completed,started:!!(prev?.started||D.timer?.start||D.sessions.some(x=>x.date===id&&x.minutes>0)),
+ activeTasks:D.tasks.filter(x=>x.status==='In Progress').length,activeTopics:D.topics.filter(x=>x.status==='In Progress').length,
  goal:D.goal,monthly:D.monthly,subjects:[...by],tasks:[done(D.tasks),D.tasks.length],
  topics:[done(D.topics),D.topics.length],late:D.tasks.filter(x=>x.date<id&&x.status!=='Completed').length,
  due:D.revision.filter(x=>x.date<=id&&x.status!=='Completed').length}
  if(prev)Object.assign(prev,record);else D.daily.push(record)
 }
-let historyDay=''
+const readDashboard=StudyProgress.observer()
+let historyDay='',latestActivity
 function dashboard(){
- const yesterday=day(-1),started=D.timer?.start||D.daily.some(v=>v.id===today&&v.started)||studyRows().some(v=>v.date===today&&v.minutes>0)
- const prior=D.daily.find(v=>v.id===yesterday)
- const date=historyDay||(!started&&(prior||studyRows().some(v=>v.date===yesterday))?yesterday:today)
+ const updates=readDashboard(D,dataKey,today,quiz)
+ latestActivity=updates.last
+ // Back may restore a previously selected date. A new record should be
+ // immediately visible, even when that selection predates the record.
+ if(updates.changed){
+  historyDay=''
+  if(updates.timeChanged&&(weekChoice||customRange&&rangeEnd!==today)){
+   weekChoice='';customRange=false;rangeEnd=today;period=7
+  }
+ }
+
+ const date=historyDay||today
  const snap=date===today?null:D.daily.find(v=>v.id===date)
  const options=[...new Set([today,...D.daily.map(x=>x.id),...studyRows().map(x=>x.date)])].filter(v=>v<=today).sort().reverse()
- const picker='<label class="dayPicker"><select id="dayPicker" aria-label="Progress date">'+options.map(v=>'<option value="'+esc(v)+'" '+(v===date?'selected':'')+'>'+esc(v.slice(8)+'/'+v.slice(5,7)+'/'+v.slice(2,4))+'</option>').join('')+'</select></label>'
- return dailyView(date,snap?{...D,goal:snap.goal,monthly:snap.monthly,timer:null}:D,snap,picker)
+ const picker='<label class="dayPicker">'+icon('CalendarDays')+'<select id="dayPicker" aria-label="Progress date">'+options.map(v=>'<option value="'+esc(v)+'" '+(v===date?'selected':'')+'>'+esc(dateShort(v))+'</option>').join('')+'</select></label>'
+ const data=date===today?D:{...D,goal:snap?.goal??D.goal,monthly:snap?.monthly??0,timer:null,held:null}
+ return dailyView(date,data,snap,picker)
 }
-function dailyView(today,D,snap,picker){
- const [completed,total]=snap?.topics||[done(D.topics),D.topics.length],taskCount=snap?.tasks[1]??D.tasks.length
- const asOf=new Date(today+'T12:00'),target=D.monthly||+(D.goal*new Date(asOf.getFullYear(),asOf.getMonth()+1,0).getDate()).toFixed(2)
-
-
-let {minutes,goal,monthly,streak,days}=totals(today,D),cnt=snap?.tasks[0]??done(D.tasks),delta=minutes-sum(studyRows().filter(x=>x.date==shift(today,-1)).map(x=>+x.minutes)),up=D.tasks.filter(x=>x.status!='Completed'&&x.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||'')).slice(0,2),h=new Date().getHours()
-return `<div class="top welcome"><div class="grow"><h1>Good ${h<12?'Morning':h<17?'Afternoon':'Evening'}, <i>${esc(D.name)}</i> 👋</h1>${picker}</div><div class="flex welcomeTools"><button class="weather" data-do="weather" title="Local weather">${weatherInner()}</button></div></div><div class="grid home"><div class="grid kpis">${panel(ring(goal,'Daily Goal',7)+`<div class="grow">${title('Study Goal','',plain('Target','goals'))}<strong>${hms(minutes*60000)}</strong>${D.goal?' / '+D.goal+'h':B('Set goal','goals','plain small cyan')}${track(goal)}</div>`)}${[['Timer','Study Timer',D.timer?hms(D.timer.ms):'Start focus',D.timer?(D.timer.start?'Running':!D.timer.watch&&D.timer.ms>=Math.round(D.timer.goal*60000)?'Complete':'Paused'):(delta>=0?'+':'−')+hm(Math.abs(delta))+' vs previous day',12],['SquareCheckBig','Tasks',cnt+' / '+taskCount,percent(cnt,taskCount)+'% completed',3],['Layers','Syllabus',percent(completed,total)+'%',completed+' of '+total+' topics',1],['Flame','Streak',streak+(streak===1?' Day':' Days'),'Keep it up! 🔥',8]].map(([i,t,n,s,g],k)=>panel(`<div class="flex">${square(i,[0,2,1,3][k])}${t}</div><strong>${n}</strong><div class="${k===0&&!D.timer&&delta<0?'dimDelta':k<2?'green':''}">${s}</div>${k===1?track(percent(cnt,taskCount)):k===2?track(percent(completed,total)):''}`).replace('<section','<section style="cursor:pointer" data-do="go:'+g+'"')).join('')}</div>
-<div class="grid overview">${panel(title('Study Overview','ChartNoAxesCombined',rangeTabs())+chart(rangeEnd===day()?today:rangeEnd,D))}${panel(title('Subject Progress','Layers',plain('ChartLine','go:1'))+subjectChart(snap))}</div>
-<div class="grid mid">${timeBreakdown(today,D)}${priorities(minutes,today,D,snap)}</div>
-<div class="grid low">${panel(title('Study Actions','Zap')+'<div class="actions">'+['Add Task','Add Note','Start Revision','Take Quiz','New Project'].map((s,i)=>B(s,['new:tasks','new:notes','go:4','go:5','new:projects'][i],'',['SquareCheckBig','NotebookPen','Timer','CircleHelp','Upload'][i])).join('')+'</div>')}
-${panel(title('Upcoming','CalendarDays',B('View All →','go:3','plain'))+(!up.length?B('Plan a task','new:tasks','emptyLink','Plus'):'')+up.map(x=>`<button class="plain compact" data-do="edit:tasks:${x.id}"><div class="short">${fmt(x.date)}</div><div class="grow ellipsis"><b>${esc(x.title)}</b><small>${x.time} · ${hm(x.duration)}</small></div>${icon('Circle')}</button>`).join(''))}
-${panel(title('Recent Notes','FileText',B('View All →','go:2','plain'))+(!D.notes.length?B('Create your first note','new:notes','emptyLink','Plus'):'')+D.notes.slice(0,3).map((x,i)=>`<button class="plain compact" data-do="show:notes:${x.id}"><span class="short" style="background:${colors[[7,1,2][i]]};color:#061526">${esc((x.subject||'Note').slice(0,3))}</span><div class="grow ellipsis"><b>${esc(x.title)}</b><small>Updated ${fmt(x.date)}</small></div>${icon('ChevronRight')}</button>`).join(''))}</div>
-${panel(`<div class="flex between wrap">${[['Target',asOf.toLocaleDateString('en-GB',{month:'long',year:'numeric'}),target?goalPercent(monthly,target*60)+'% of monthly goal':B('Set daily goal','goals','plain cyan')],['ChartColumnIncreasing',hm(monthly),'Total Study'],['Target',target?target+'h':'Not set','Monthly goal'],['TrendingUp',hm(Math.round(monthly/asOf.getDate())),'Avg. per Day'],['CalendarDays',percent(days,asOf.getDate())+'%','Consistency']].map(([i,n,s],k)=>`<div class="flex">${icon(i)}<div>${k?s+'<b>'+n+'</b>':'<b>'+n+'</b>'+s}</div></div>`).join('')}${B('View Detailed Analytics →','go:8','pill')}</div>`,'footer')}<div class="savedCounts">${[['Notes',2],['Resources',6],['Projects',7],['Revision',4],['Bookmarks',10],['Quizzes',5]].map(([label,i])=>B(label+' · '+(i===5?D.attempts:D[keys[i]]).length,'go:'+i,'',glyph[i])).join('')}</div></div>`}
+const focusMinutes=25
+function focusAction(t){
+ if(!t)return 'start'
+ if(!t.watch&&t.ms>=Math.round(t.goal*60000))return 'save'
+ return t.start?'pause':'resume'
+}
+function focusCard(t,delta,current){
+ const change=delta?(delta>0?'+':'−')+hm(Math.abs(delta))+' vs yesterday':'Same as yesterday'
+ const heading='<button type="button" data-do="go:12" class="flex plain openTimer" aria-label="Open Study Timer">'+square('Timer')+'Study Timer</button>'
+ let content
+ if(!current)content=B('Show today','todayProgress','plain cyan','CalendarDays')+'<small>'+change+'</small>'
+ else if(!t)content=B('Start focus','quickFocus:start','primary startFocus','Play')+
+  '<small title="'+change+'">'+focusMinutes+' min · General</small>'
+ else content='<div class="timerReadout"><strong id="liveDuration" title="'+(t.watch?'Elapsed time':'Time remaining')+'"></strong><button type="button" class="controlFocus" id="focusControl"></button></div>'+
+  '<div id="timerState" class="green"></div>'+(t.watch?'':track(0,'Session progress'))
+ return '<section class="panel sessionCard" data-do="go:12">'+heading+content+'</section>'
+}
+function syncFocusControl(t){
+ const btn=$('#focusControl'),action=focusAction(t)
+ if(!btn||btn.dataset.do==='quickFocus:'+action)return
+ const [text,glyph]={pause:['Pause focus','Pause'],resume:['Resume focus','Play'],save:['Save Session','Save']}[action]
+ btn.dataset.do='quickFocus:'+action
+ btn.title=text
+ btn.setAttribute('aria-label',text)
+ btn.innerHTML=icon(glyph)
+}
+function dailyView(date,D,snap,picker){
+ const [completed,total]=snap?.topics||[done(D.topics),D.topics.length]
+ const [cnt,taskCount]=snap?.tasks||[done(D.tasks),D.tasks.length]
+ const asOf=new Date(date+'T12:00')
+ const target=D.monthly||+(D.goal*new Date(asOf.getFullYear(),asOf.getMonth()+1,0).getDate()).toFixed(2)
+ startProgressView(date,D.goal,target*3600000)
+ const saved=StudyProgress.preview(progressView.base)
+ const delta=(saved.time-saved.yesterday)/60000
+ const up=D.tasks.filter(x=>x.status!=='Completed'&&(x.date>=date||x.status==='In Progress'))
+ const rank=x=>x.status==='In Progress'?0:1
+ up.sort((a,b)=>rank(a)-rank(b)||a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||''))
+ const welcome=`<div class="top welcome"><div class="grow"><h1><span id="salutation">${Landscapes.greeting(currentScene().phase)}</span>, <i>${esc(!account&&D.name==='Guest'?'Satendra':D.name)}</i></h1>${picker}</div><div class="flex welcomeTools"><button class="weather" data-do="weather" title="Local weather">${weatherInner()}</button></div></div>`
+ const goal=panel(ring(0,D.goal?'Daily Goal':'24h scale',7)+`<div class="grow">${title(D.goal?'Study Goal':'Study time','',B('','goals','plain','Target').replace('aria-label="Target"','aria-label="Set daily goal"'))}<strong id="studyTime"></strong>${D.goal?' / '+D.goal+'h':B('Set goal','goals','plain small cyan')}${track(0,D.goal?'Daily goal':'24 hour scale')}</div>`,'goalCard')
+ const taskPct=StudyProgress.ratio(cnt,taskCount),topicPct=StudyProgress.ratio(completed,total)
+ const activeCount=list=>list.filter(x=>x.status==='In Progress').length
+ const activeLabel=n=>Number(n)>0?' · '+Number(n)+' active':''
+ const taskActive=activeLabel(snap?snap.activeTasks:activeCount(D.tasks)),topicActive=activeLabel(snap?snap.activeTopics:activeCount(D.topics))
+ const tiles=focusCard(D.timer,delta,date===today)+[
+  ['SquareCheckBig','Tasks',cnt+' / '+taskCount,esc(StudyProgress.label(taskPct))+(taskActive||' completed'),3,track(taskPct,'Tasks complete')],
+  ['Layers','Syllabus',esc(StudyProgress.label(topicPct)),completed+' of '+total+(topicActive||' topics'),1,track(topicPct,'Syllabus complete')],
+  ['Flame','Streak','','',8,'']
+ ].map(([i,t,n,s,g,bar],k)=>{
+  const streak=k===2
+  return `<section class="panel" role="button" tabindex="0" data-do="go:${g}"><div class="flex">${square(i,[2,1,3][k])}${t}</div><strong${streak?' id="streakDays"':''}>${n}</strong><div${streak?' id="streakLabel"':''} class="${!k?'green':''}">${s}</div>${bar}</section>`
+ }).join('')
+ return welcome+`<div class="grid home"><div class="grid kpis">${goal+tiles}</div>
+<div class="grid overview">${panel(title('Study Overview','ChartNoAxesCombined',rangeTabs())+chart(customRange?rangeEnd:date,D))}${panel(title('Subject Progress','Layers',plain('ChartLine','go:1'))+subjectChart(snap))}</div>
+<div class="grid mid">${timeBreakdown(date,D)}${priorities(saved.time/60000,date,D,snap)}</div>
+<div class="grid low">${panel(title('Quick actions','Zap')+'<div class="actions">'+['Add Task','Add Note','Start Revision',quiz?'Resume Quiz':'Take Quiz','New Project'].map((s,i)=>B(s,['new:tasks','new:notes','go:4','go:5','new:projects'][i],'',['SquareCheckBig','NotebookPen','Timer','CircleHelp','Upload'][i])).join('')+'</div>')}
+${panel(title(up.length?'Upcoming · '+up.length:'Upcoming','CalendarDays',B('View all','go:3','plain'))+(!up.length?B('Plan a task','new:tasks','emptyLink','Plus'):'')+'<div class="upcomingList">'+up.map(x=>`<button class="plain compact" data-do="edit:tasks:${x.id}"><div class="short">${fmt(x.date)}</div><div class="grow ellipsis"><b>${esc(x.title)}</b><small>${x.status==='In Progress'?'In progress':esc(x.time)} · ${hm(x.duration)}</small></div>${icon(x.status==='In Progress'?'Play':'Circle')}</button>`).join('')+'</div>')}
+${panel(title('Recent Notes','FileText',B('View all','go:2','plain'))+(!D.notes.length?B('Add a note','new:notes','emptyLink','Plus'):'')+D.notes.slice(0,3).map((x,i)=>`<button class="plain compact" data-do="show:notes:${x.id}"><span class="short" style="background:${colors[[7,1,2][i]]};color:#061526">${esc((x.subject||'Note').slice(0,3))}</span><div class="grow ellipsis"><b>${esc(x.title)}</b><small>Updated ${fmt(x.date)}</small></div>${icon('ChevronRight')}</button>`).join(''))}</div>
+${panel(`<div class="flex between wrap">${[
+ ['Target',asOf.toLocaleDateString('en-GB',{month:'long',year:'numeric'}),target?'<span id="monthProgress"></span>':B('Set daily goal','goals','plain cyan')],
+ ['ChartColumnIncreasing','<span id="monthTime"></span>','Total Study'],
+ ['Target',target?target+'h':'Not set','Monthly goal'],
+ ['TrendingUp','<span id="monthAverage"></span>','Avg. per Day'],
+ ['CalendarDays','<span id="consistency"></span>','Consistency']
+ ].map(([i,n,s],k)=>`<div class="flex">${icon(i)}<div>${k?s+'<b>'+n+'</b>':'<b>'+n+'</b>'+s}</div></div>`).join('')}${B('Detailed analytics','go:8','pill')}</div>`,'footer')}
+<div class="savedCounts">${[['Notes',2],['Resources',6],['Projects',7],['Revision',4],['Bookmarks',10],['Quizzes',5]].map(([label,i])=>B(label+' · '+(i===5?D.attempts:D[keys[i]]).length+(i===5&&quiz?' · Active':''),'go:'+i,'',glyph[i])).join('')}</div></div>`}
 let filters=[],groupList=[],menuList=[],db
-const keys=['','topics','notes','tasks','revision','','resources','projects','','','bookmarks'],labels={topics:'Topic',notes:'Note',tasks:'Task',revision:'Revision',resources:'Resource',projects:'Project',bookmarks:'Bookmark',sessions:'Study Session'},arr=k=>D[k],find=(k,id)=>arr(k).find(x=>x.id==id),add=(k,l='Add '+labels[k])=>B(l,'new:'+k,'primary','Plus'),none='<div class="empty">No items here yet.</div>',more=(k,x)=>trash(k,x)+plain('EllipsisVertical','edit:'+k+':'+x.id),star=(k,x)=>B(x.fav?'★':'☆','fav:'+k+':'+x.id,'plain markStar '+(x.fav?'yellow':'')).replace(/aria-label=".?"/,'aria-label="'+(k==='bookmarks'&&!x.origin?'Toggle favorite':x.fav?'Remove bookmark':'Save bookmark')+'"'),check=(k,x)=>B('','check:'+k+':'+x.id,'plain '+(x.status=='Completed'?'green':''),x.status=='Completed'?'SquareCheckBig':'Square'),latest=a=>a.slice().sort((a,b)=>b.date.localeCompare(a.date))
+const keys=['','topics','notes','tasks','revision','','resources','projects','','','bookmarks'],labels={topics:'Topic',notes:'Note',tasks:'Task',revision:'Revision',resources:'Resource',projects:'Project',bookmarks:'Bookmark',sessions:'Study Session'},arr=k=>D[k],find=(k,id)=>arr(k).find(x=>x.id==id),add=(k,l='Add '+labels[k])=>B(l,'new:'+k,'primary','Plus'),none='<div class="empty">No items here yet.</div>',more=(k,x)=>trash(k,x)+plain('EllipsisVertical','edit:'+k+':'+x.id),star=(k,x)=>B('','fav:'+k+':'+x.id,'plain markStar '+(x.fav?'yellow':''),'Star').replace(/aria-label="Star"/,'aria-label="'+(k==='bookmarks'&&!x.origin?'Toggle favorite':x.fav?'Remove bookmark':'Save bookmark')+'"'),check=(k,x)=>B('','check:'+k+':'+x.id,'plain '+(x.status==='Completed'?'green':''),x.status==='Completed'?'SquareCheckBig':'Square').replace(/aria-label="[^"]*"/,()=>`role="checkbox" aria-label="${esc(x.title)}" aria-checked="${x.status==='Completed'}"`),latest=a=>a.slice().sort((a,b)=>b.date.localeCompare(a.date))
 function field(n,t,v='',type='text',extra=''){return `<label>${esc(t)}${Array.isArray(type)?`<select name="${n}">${opts(type,v)}</select>`:type=='area'?`<textarea name="${n}" ${extra}>${esc(v)}</textarea>`:`<input name="${n}" type="${type}" value="${esc(v)}" ${extra}>`}</label>`}
 function form(t,html,fn,action='Save',extra=''){modal(t,`<form id="editor" class="col">${html}<div class="flex">${extra}<button class="primary end">${esc(action)}</button></div></form>`);$('#editor').onsubmit=async e=>{e.preventDefault();const form=e.target
  if(form.dataset.saving)return
  const data=Object.fromEntries(new FormData(form))
  form.dataset.saving='true'
  try{
+  const previousSubject=page===1?cat:null
   if(await fn(data)===false)return
   if(form.isConnected)dlg.close()
-  save();render()
+  save(true);render({revealSubject:page===1&&cat!==previousSubject})
  }catch(err){alert(err.message)}
  finally{delete form.dataset.saving}
 }}
@@ -647,7 +985,7 @@ modal('Import Roadmap PDF',`<div id="roadImport" class="col">
 <small>Read locally in this browser. Review subjects and chapters before adding them. Existing progress stays intact.</small>
 <div id="roadStatus" role="status">Choose a PDF or paste the roadmap text below.</div>
 <details id="roadRaw"><summary>Paste or correct extracted text</summary><textarea id="roadText" placeholder="HTML&#10;Headings&#10;Forms&#10;&#10;CSS&#10;Flexbox&#10;Grid"></textarea><button type="button" id="regroup">Group by subject</button></details>
-<div id="roadBlocks" class="col"></div><div class="flex wrap roadFoot"><button type="button" id="roadAdd">+ Subject / chapter</button><small id="roadCount" class="grow"></small><button type="button" class="primary" id="roadSave" disabled>Add to Syllabus</button></div></div>`,true)
+<div id="roadBlocks" class="col"></div><div class="flex wrap roadFoot"><button type="button" id="roadAdd">${icon('Plus')} Subject / chapter</button><small id="roadCount" class="grow"></small><button type="button" class="primary" id="roadSave" disabled>Add to Syllabus</button></div></div>`,true)
 let root=$('#roadImport'),list=$('#roadBlocks'),status=$('#roadStatus'),input=$('#roadFile'),source=$('#roadText'),submit=$('#roadSave')
 const active=n=>scope===dataKey&&root.isConnected&&dlg.open&&n===job
 const collect=()=>[...list.children].map(el=>({subject:el.querySelector('.rs').value,group:el.querySelector('.rg').value,topics:el.querySelector('textarea').value.split('\n').map(x=>x.trim()).filter(Boolean)}))
@@ -701,19 +1039,19 @@ submit.onclick=()=>{
  if(!rows.length)return update()
  let next={...D,subjects:[...new Set([...D.subjects,...rows.map(x=>x.subject)])],topics:[...D.topics,...rows.map(x=>({...x,id:uid(),status:'Pending',priority:'Medium',date:day(),body:''}))]}
  try{localStorage.setItem(scope,JSON.stringify(next))}catch{status.textContent='Storage is full. Nothing was added.';return}
- D=next;queueSync();cat=rows[0].subject;filter='All';dlg.close();render();$('main').scrollTop=0;toast(rows.length+' topics added · '+skipped+' duplicates skipped')
+ D=next;save(true);queueSync();if(page!==1)go(1);cat=rows[0].subject;filter='All';dlg.close();render({revealSubject:true});$('main').scrollTop=0;toast(rows.length+' topics added · '+skipped+' duplicates skipped')
 }
 }
 
 
 function syllabus(){
 let roadmap=B('Import Roadmap PDF','roadmapPDF','','Upload')
-if(!D.subjects.length)return top('Manage subjects, topics and track your syllabus progress',roadmap+B('Add Subject','groupAdd:subjects','primary','Plus'))+metrics([['Total Subjects',0,'Layers'],['Total Topics',0,'SquareCheckBig'],['Completed',0,'CircleCheck'],['In Progress',0,'Clock'],['Pending',0,'Circle']],['Overall Syllabus Progress',0])+panel('<div class="empty col"><h2>No subjects yet</h2><p>Add a subject, then create your first chapter and topics.</p><div class="flex wrap" style="justify-content:center">'+B('Add first subject','groupAdd:subjects','primary','Plus')+B('Import JSON','import:topics')+'</div></div>');let a=D.topics,l=a.filter(x=>x.subject==cat),n=percent(done(l),l.length),chapters=[...new Set(l.map(x=>x.group))],p=percent(done(a),a.length)
+if(!D.subjects.length)return top('Subjects, chapters and topics',roadmap+B('Add Subject','groupAdd:subjects','primary','Plus'))+metrics([['Total Subjects',0,'Layers'],['Total Topics',0,'SquareCheckBig'],['Completed',0,'CircleCheck'],['In Progress',0,'Clock'],['Pending',0,'Circle']],['Syllabus progress',0])+panel('<div class="empty col"><h2>No subjects yet</h2><p>Add a subject, then create your first chapter and topics.</p><div class="flex wrap" style="justify-content:center">'+B('Add first subject','groupAdd:subjects','primary','Plus')+B('Import JSON','import:topics')+'</div></div>');let a=D.topics,l=a.filter(x=>x.subject==cat),n=StudyProgress.ratio(done(l),l.length),chapters=[...new Set(l.map(x=>x.group))],p=StudyProgress.ratio(done(a),a.length)
 groupList=D.subjects
-return top('Manage subjects, topics and track your syllabus progress',roadmap+B('Add Subject','groupAdd:subjects','primary','Plus')+plain('EllipsisVertical','backup'))+metrics([['Total Subjects',D.subjects.length,'Layers'],['Total Topics',a.length,'SquareCheckBig',2],['Completed',done(a),'CircleCheck',2],['In Progress',a.filter(x=>x.status==states[1]).length,'Clock'],['Pending',a.filter(x=>x.status==states[0]).length,'Circle',0]],['Overall Syllabus Progress',p])+`<div class="tri">${panel(title('Subjects ('+D.subjects.length+')','',plain('ListFilter','sortSubjects'))+'<div class="subjectCards">'+D.subjects.map((s,i)=>{let r=a.filter(x=>x.subject==s),v=percent(done(r),r.length);return `<button class="item ${s==cat?'selected':''}" data-do="group:${i}"><b class="square" style="font-size:1rem;color:${colors[(i+3)%8]}">${esc(s=='JavaScript'?'JS':s.slice(0,2))}</b><div class="grow"><b>${esc(s)}</b><div class="flex between"><small>${r.length} Topics</small>${v}%</div>${track(v)}</div></button>`}).join('')+'</div>')}
-${panel(title(cat+' – Syllabus','BookOpen',tag('Progress: '+n+'%',2)+add('topics')+plain('Trash2','dropSubject'))+`<p class="small">Total: ${l.length} Topics　 |　 Completed: ${done(l)}　 |　 Pending: ${l.filter(x=>x.status==states[0]).length}</p><hr>`+toolrow(['All','Completed','In Progress','Pending'],'Search topics...',false)+chapters.map((g,i)=>{let t=l.filter(x=>x.group==g&&(filter=='All'||filter==x.status));return !t.length?'':`<details ${!i||filter!='All'?'open':''}><summary>${i+1}. ${esc(g)} <span style="float:right">${done(t)} / ${t.length} ✓</span></summary><div class="topicRows">${t.map(x=>`<div class="flex searchable">${check('topics',x)}<button class="plain small" data-do="edit:topics:${x.id}">${esc(x.title)}</button>${tag(x.priority||"Medium",x.priority==="High"?5:x.priority==="Low"?2:7)}${star("topics",x)}${trash("topics",x)}</div>`).join('')}</div></details>`}).join(''))}
+return top('Subjects, chapters and topics',roadmap+B('Add Subject','groupAdd:subjects','primary','Plus')+plain('EllipsisVertical','backup'))+metrics([['Total Subjects',D.subjects.length,'Layers'],['Total Topics',a.length,'SquareCheckBig',2],['Completed',done(a),'CircleCheck',2],['In Progress',a.filter(x=>x.status==states[1]).length,'Clock'],['Pending',a.filter(x=>x.status==states[0]).length,'Circle',0]],['Syllabus progress',p])+`<div class="tri">${panel(title('Subjects ('+D.subjects.length+')','',plain('ListFilter','sortSubjects'))+'<div class="subjectCards">'+D.subjects.map((s,i)=>{let r=a.filter(x=>x.subject==s),v=StudyProgress.ratio(done(r),r.length);return `<button class="item ${s==cat?'selected':''}" data-do="group:${i}"><b class="square" style="font-size:1rem;color:${colors[(i+3)%8]}">${esc(s=='JavaScript'?'JS':s.slice(0,2))}</b><div class="grow"><b>${esc(s)}</b><div class="flex between"><small>${r.length} Topics</small>${esc(StudyProgress.label(v))}</div>${track(v)}</div></button>`}).join('')+'</div>')}
+${panel(title(cat+' – Syllabus','BookOpen',tag('Progress: '+StudyProgress.label(n),2)+add('topics')+plain('Trash2','dropSubject'))+`<p class="small">Total: ${l.length} Topics　 |　 Completed: ${done(l)}　 |　 Pending: ${l.filter(x=>x.status==states[0]).length}</p><hr>`+toolrow(['All','Completed','In Progress','Pending'],'Search topics...',false)+chapters.map((g,i)=>{let t=l.filter(x=>x.group==g&&(filter=='All'||filter==x.status));return !t.length?'':`<details ${!i||filter!='All'?'open':''}><summary>${i+1}. ${esc(g)} <span style="float:right">${done(t)} / ${t.length} ${icon('Check')}</span></summary><div class="topicRows">${t.map(x=>`<div class="flex searchable">${check('topics',x)}<button class="plain small" data-do="edit:topics:${x.id}">${esc(x.title)}</button>${tag(x.priority||"Medium",x.priority==="High"?5:x.priority==="Low"?2:7)}${star("topics",x)}${trash("topics",x)}</div>`).join('')}</div></details>`}).join(''))}
 <div class="col">${panel(title(cat+' Progress','ChartPie')+`<div class="flex between">${ring(n,'Completed',9)}<div class="col">${states.map((s,i)=>tag(s+'  '+l.filter(x=>x.status==s).length,i)).join('')}<b>Total Topics　${l.length}</b></div></div>`)}${panel(title('Quick Actions','Zap')+'<div class="pair">'+B('Edit Subject','renameSubject','','Pencil')+B('Import JSON','import:topics','','Upload')+B('Export PDF','print','','Download')+'</div>') }${panel(title('Upcoming Targets','Target')+D.tasks.filter(x=>x.status!='Completed').slice(0,5).map(x=>`<div class="flex rowline">${check('tasks',x)}<span class="grow">${esc(x.title)}</span>${tag(fmt(x.date),2)}</div>`).join(''))}</div></div>`}
-const descriptions={notes:'Create, manage and organize your study notes, PDFs and important materials.',tasks:'Plan, organize and track your study tasks, practice, revision and daily goals.',revision:'Revise, retain and strengthen your concepts with a smart revision system.',bookmarks:'Save and organize your important links, notes, videos, PDFs and resources in one place.'}
+const descriptions={notes:'Notes and PDFs by subject',tasks:'Plan your daily study',revision:'Review topics and flashcards',bookmarks:'Saved links and study materials'}
 function library(){
 let k=keys[page],a=D[k],t=k=='tasks',r=k=='revision',m=k=='notes',b=k=='bookmarks',name=names[page],q=a.filter(x=>x.date==today),late=a.filter(x=>x.date<today&&x.status!='Completed'),n=percent(done(a),a.length),groups=groupsFor(k),fav=a.filter(x=>x.fav).length,pc=a.filter(x=>x.hasPdf).length
 let tabsList=t?['All','Today','Pending','Completed']:r?['All','Due Today','Overdue','Completed']:m?['All','PDF','Notes','Favorites']:['All','Link','Video','PDF','Note','Code','Favorites']
@@ -721,21 +1059,27 @@ let rows=a.filter(x=>(!cat||x.subject==cat)&&(filter=='All'||filter==x.status||f
 if(sort=='Title')rows.sort((a,b)=>a.title.localeCompare(b.title));if(sort=='Due Date')rows.sort((a,b)=>a.date.localeCompare(b.date));if(sort=='Priority')rows.sort((a,b)=>['High','Medium','Low'].indexOf(a.priority)-['High','Medium','Low'].indexOf(b.priority))
 let active=rows.find(x=>x.id==chosen)||rows[0]
 let stats=t?[['Completed',done(a),'CircleCheck',2],['In Progress',a.filter(x=>x.status==states[1]).length,'FileText'],['Pending',a.filter(x=>x.status==states[0]).length,'Clock',5],['Total Tasks',a.length,'CalendarDays',0],['Completion',n+'%','Target']]:r?[['Revised',done(a),'CircleCheck',2],['To Revise',a.length-done(a),'BookOpen'],['Due Today',q.length-done(q),'RotateCw',5],['Overdue',late.length,'CalendarDays',0],['Revision Rate',n+'%','Target']]:m?[['Folders',groups.length,'FolderOpen',2],['Total Notes',a.length,'FileText'],['PDF Notes',pc,'File',5],['Text Notes',a.length-pc,'PenSquare',0],['Favorites',fav,'Star',7]]:[['Total Bookmarks',a.length,'Bookmark'],...['Link','Video','PDF','Note','Code'].map((s,i)=>[s+'s',a.filter(x=>x.type==s).length,['Link','Youtube','File','FileText','Code'][i],i]),['Favorites',fav,'Star',7]]
-let left=title(t?'Task Groups':r?'Subjects':m?'My Folders':'My Categories','',plain('Plus','groupAdd:'+(b?'categories':t?'groups':r?'subjects':'folders')))+(t?['Today','Upcoming','Overdue','Completed'].map(s=>B(s,'taskGroup:'+s,'item '+(filter==s?'selected':''),'CalendarDays')).join('')+'<hr><h3>Subjects</h3>':'')+groupButtons(groups,k,'All '+name)
+let left=title(t?'Task Groups':r?'Subjects':m?'Folders':'Categories','',plain('Plus','groupAdd:'+(b?'categories':t?'groups':r?'subjects':'folders')))+(t?['Today','Upcoming','Overdue','Completed'].map(s=>B(s,'taskGroup:'+s,'item '+(filter==s?'selected':''),'CalendarDays')).join('')+'<hr><h3>Subjects</h3>':'')+groupButtons(groups,k,'All '+name)
 let mid=title((cat||'All '+name)+' ('+rows.length+')',glyph[page],(m?add('notes'):'')+(t?plain('CalendarDays','go:13'):'')+`<select style="width:auto;font-size:.84rem" id="sorter">${opts(['Recent','Title',...t?['Priority','Due Date']:r?['Due Date']:[]],sort)}</select>`)+toolrow(tabsList,'Search '+k+'...')+`<div class="list ${view=='grid'?'pair':''}">${rows.map(x=>`<div class="record flex searchable">${t||r?check(k,x):square(m?'FileText':x.type=='Video'?'Youtube':'Link',x.hasPdf?5:1)}<button class="plain grow" style="text-align:left;display:block" data-do="${m?'select':'edit'}:${k}:${x.id}"><h3>${esc(x.title)}</h3>${tag(x.subject)} ${m&&x.topicId?tag(find('topics',x.topicId)?.title||'Archived topic',4):''} ${x.tag?tag(x.tag,4):''} <small>　${fmt(x.date)} ${t?' · '+hm(x.duration):''}</small></button>${b&&x.url?plain('ExternalLink','open:'+k+':'+x.id):''}${t?tag(x.priority,x.priority=='High'?5:x.priority=='Low'?2:7):r?tag(x.status=='Completed'?'Revised':x.date<today?'Overdue':x.date==today?'Due':'Upcoming',x.status=='Completed'?2:x.date<today?5:0):star(k,x)}${t||r?star(k,x):''}${b&&original(x)?trash(k,x):more(k,x)}</div>`).join('')||none}</div>`
-let right=t?panel(title('Add New Task','Pencil')+`<form id="quick" class="col"><input required name="title" placeholder="Enter task title..."><div class="pair"><select name="subject">${opts(groups.length?groups:['General'],cat)}</select><select name="priority">${opts(['High','Medium','Low'])}</select><input name="date" type="date" required value="${today}"><input name="time" type="time" aria-label="Reminder time" value="09:00" required><input name="duration" aria-label="Minutes" type="number" min="1" max="1440" value="60" required></div><button class="primary">＋ Add Task</button></form>`)+panel(title("Today's Schedule ("+q.length+" tasks)",'CalendarDays')+q.sort((a,b)=>a.time.localeCompare(b.time)).map(x=>`<div class="flex small">${check(k,x)}${x.time} <span class="ellipsis">${esc(x.title)}</span></div>`).join('')+B('View Full Schedule →','go:13','plain full cyan'))+panel(title('Task Overview','ChartColumn')+`<div class="flex wrap">${tag(a.length+' Total')}${tag(done(a)+' Done',2)}${tag(late.length+' Overdue',5)}</div>`):r?panel(title('Quick Revision','Zap')+'<div class="pair">'+B('Quick Notes','go:2')+B('Due first','dueFirst')+B('Flashcards','cards')+B('Past Questions','go:5')+'</div>')+panel(title('Revision Calendar','CalendarDays')+calendar())+panel(title('Study Streak','Flame',tag((()=>{return totals().streak})()+' Days',2))):m?notePreview(active):panel(title('Quick Actions','Zap')+'<div class="pair">'+add(k)+B('New Category','groupAdd:categories')+B('Import Bookmarks','import:bookmarks')+B('Export Bookmarks','export:bookmarks')+'</div>')+panel(title('Popular Tags','Tag')+'<div class="flex wrap">'+[...new Set(a.flatMap(x=>x.tags?.split(',')||[]))].map((s,i)=>B(s,'tag:'+s,'pill small')).join('')+'</div>')+panel(title('Recently Added','Clock')+a.slice(0,5).map(x=>B(x.title,'edit:bookmarks:'+x.id,'item','Bookmark')).join(''))
+let right=t?panel(title('New task','Pencil')+`<form id="quick" class="col"><input required name="title" placeholder="Practice array methods"><div class="pair"><select name="subject">${opts(groups.length?groups:['General'],cat)}</select><select name="priority">${opts(['High','Medium','Low'])}</select><input name="date" type="date" required value="${today}"><input name="time" type="time" aria-label="Reminder time" value="09:00" required><input name="duration" aria-label="Minutes" type="number" min="1" max="1440" value="60" required></div><button class="primary">${icon("Plus")} Add task</button></form>`)+panel(title("Today's Schedule ("+q.length+" tasks)",'CalendarDays')+q.sort((a,b)=>a.time.localeCompare(b.time)).map(x=>`<div class="flex small">${check(k,x)}${x.time} <span class="ellipsis">${esc(x.title)}</span></div>`).join('')+B('View Full Schedule','go:13','plain full cyan'))+panel(title('Task Overview','ChartColumn')+`<div class="flex wrap">${tag(a.length+' Total')}${tag(done(a)+' Done',2)}${tag(late.length+' Overdue',5)}</div>`):r?panel(title('Quick Revision','Zap')+'<div class="pair">'+B('Quick Notes','go:2')+B('Due first','dueFirst')+B('Flashcards','cards')+B('Past Questions','go:5')+'</div>')+panel(title('Revision Calendar','CalendarDays')+calendar())+panel(title('Study Streak','Flame',tag((()=>{return totals().streak})()+' Days',2))):m?notePreview(active):panel(title('Quick Actions','Zap')+'<div class="pair">'+add(k)+B('New Category','groupAdd:categories')+B('Import Bookmarks','import:bookmarks')+B('Export Bookmarks','export:bookmarks')+'</div>')+panel(title('Popular Tags','Tag')+'<div class="flex wrap">'+[...new Set(a.flatMap(x=>x.tags?.split(',')||[]))].map((s,i)=>B(s,'tag:'+s,'pill small')).join('')+'</div>')+panel(title('Recently Added','Clock')+a.slice(0,5).map(x=>B(x.title,'edit:bookmarks:'+x.id,'item','Bookmark')).join(''))
 return top(descriptions[k],add(k,m?'New Note':'Add '+labels[k])+(m?B('Upload PDF','upload','','Upload')+B('New Folder','groupAdd:folders','','Folder'):B('Sync','sync','','RefreshCw'))+plain('EllipsisVertical','backup'))+metrics(stats,b?null:t?["Today's Progress",percent(done(q),q.length)]:r?['Overall Revision',n]:['Topics with notes',percent(new Set(a.filter(x=>x.topicId&&find('topics',x.topicId)).map(x=>x.topicId)).size,D.topics.length)])+`<div class="tri">${panel(left)}${panel(mid)}<div class="col">${right}</div></div>`}
-function notePreview(x){if(!x)return panel(none);return panel(title('Note Preview','FolderOpen')+(x.hasPdf?`<iframe id="pdf" data-id="${x.id}" title="PDF preview"></iframe>`:`<div class="book"><h3 class="center"><mark>${esc(x.title)}</mark></h3>\n${esc(x.body)}</div>`)+`<div class="flex rowline">${square('FileText')}<div><b>${esc(x.title)}</b><br><small>${esc(x.subject)} · Modified ${fmt(x.date)}</small></div></div><div class="flex wrap">${(x.hasPdf?B('Fullscreen','fullPDF:notes:'+x.id):'')+B(x.pad?'Open in Writing Pad':'Open','open:notes:'+x.id,'primary','BookOpen')}${(x.pad?B('Open as PDF','readNote:notes:'+x.id):B('Edit','edit:notes:'+x.id,'','Pencil'))}${B('Share','share:notes:'+x.id,'','Share2')+B(x.fav?'Bookmarked':'Bookmark','fav:notes:'+x.id,x.fav?'yellow':'','Bookmark')}</div><hr>${title('Quick Actions','Zap')}<div class="pair">${['Move To','Rename','Download','Delete'].map((s,i)=>B(s,['edit','edit','download','delete'][i]+':notes:'+x.id,i==3?'danger':'')).join('')}</div>`)}
+function notePreview(x){if(!x)return panel(none);return panel(title('Note Preview','FolderOpen')+(x.hasPdf?`<iframe id="pdf" data-id="${x.id}" title="PDF preview"></iframe>`:`<div class="book"><h3><mark>${esc(x.title)}</mark></h3>\n${esc(x.body)}</div>`)+`<div class="flex rowline">${square('FileText')}<div><b>${esc(x.title)}</b><br><small>${esc(x.subject)} · Modified ${fmt(x.date)}</small></div></div><div class="flex wrap">${(x.hasPdf?B('Fullscreen','fullPDF:notes:'+x.id):'')+B(x.pad?'Open in Writing Pad':'Open','open:notes:'+x.id,'primary','BookOpen')}${(x.pad?B('Open as PDF','readNote:notes:'+x.id):B('Edit','edit:notes:'+x.id,'','Pencil'))}${B('Share','share:notes:'+x.id,'','Share2')+B(x.fav?'Bookmarked':'Bookmark','fav:notes:'+x.id,x.fav?'yellow':'','Bookmark')}</div><hr>${title('Quick Actions','Zap')}<div class="pair">${['Move To','Rename','Download','Delete'].map((s,i)=>B(s,['edit','edit','download','delete'][i]+':notes:'+x.id,i==3?'danger':'')).join('')}</div>`)}
 function calendar(){
 let now=new Date(),d=new Date(now.getFullYear(),now.getMonth()+month,1),a=[...D.tasks,...D.revision]
 return `<div class="flex between">${plain('ArrowLeft','month:-1')}<b>${d.toLocaleDateString('en',{month:'long',year:'numeric'})}</b>${plain('ArrowRight','month:1')}</div><div class="calendar">${'Sun Mon Tue Wed Thu Fri Sat'.split(' ').map(s=>'<small>'+s+'</small>').join('')}${'<span></span>'.repeat(d.getDay())}${Array.from({length:new Date(d.getFullYear(),d.getMonth()+1,0).getDate()},(_,i)=>{d.setDate(i+1);let t=d.toLocaleDateString('sv-SE');return B(i+1,'date:'+t,t==today?'active':a.some(x=>x.date==t)?'due':'plain')}).join('')}</div>`}
 
 function schedule(t){return title(fmt(t))+[...D.tasks,...D.revision].filter(x=>x.date==t).map(x=>B((x.time||'Revision')+' · '+x.title,'edit:'+(D.tasks.includes(x)?'tasks':'revision')+':'+x.id,'item','Clock')).join('')+B('Add Task','onDate:'+t,'primary','Plus')}
 const projectFilters=['All','My Projects','Templates','Assignments','Group Projects','Community','Challenges']
+function projectCover(x){
+ if(Number.isInteger(+x.image)&&+x.image>=1&&+x.image<=8)return +x.image
+ const label=[x.title,x.subject,x.tags].join(' ')
+ const covers=[[/shop|store|cart|commerce/i,2],[/chart|analytics|data|network/i,3],[/quiz|science|lab/i,4],[/government|civic|law/i,5],[/college|university|campus/i,6],[/\bai\b|model|machine learning|assistant/i,7],[/study|planner|revision|timer/i,1]]
+ return covers.find(([pattern])=>pattern.test(label))?.[1]||8
+}
 function projects(){
 let a=D.projects,n=a.filter(x=>x.progress==100).length,rows=a.filter(x=>(filter=='All'||filter==x.kind)&&(!cat||cat==x.subject)&&(!view||view==x.level)&&(!sort||sort==(x.progress==100?'Completed':'In Progress')))
 filters=projectFilters
-return top('Build, practice and manage projects for School, College, Competitive Exams and Professional Skills.',add('projects','New Project')+B('GitHub','github','','Github'))+metrics([['Total Projects',a.length,'Folder',7],['In Progress',a.length-n,'Play'],['Completed',n,'CircleCheck'],['Featured',a.filter(x=>x.fav).length,'Star',4],['Challenges',a.filter(x=>x.kind=='Challenges').length,'Trophy',7]],['Overall Progress',percent(n,a.length)])+`<div class="grid split" style="grid-template-columns:1fr 24%"><div class="col">${tabs(filters,filter,'filter','big')}<div class="tools"><input id="local" placeholder="Search projects...">${[groupsFor('projects'),['Beginner','Intermediate','Advanced'],['Completed','In Progress']].map((g,i)=>`<select data-proj="${i}"><option value="">All ${['Subjects','Levels','Status'][i]}</option>${opts(g,[cat,view,sort][i])}</select>`).join('')}${plain('List','projectList')}</div><div class="${D.vertical?'col':'tiles'}">${rows.map(x=>panel(`<div style="position:relative"><img src="art/p${Number(x.image)||1}.webp"><div class="flex" style="position:absolute;right:0;top:0;background:#000a;border-radius:.7rem;color:white">${star('projects',x)}${x.url?plain('ExternalLink','open:projects:'+x.id):''}${more('projects',x)}</div></div><button class="plain full" style="text-align:left;display:block" data-do="edit:projects:${x.id}"><h3>${esc(x.title)}</h3><p>${esc(x.body)}</p>${(x.tags||'').split(',').map((t,i)=>tag(t,i)).join(' ')}<div class="flex"><div class="grow">${track(x.progress)}</div><b>${+x.progress}%</b></div></button>`,'project searchable')).join('')||none}</div></div><div class="col">${panel(title('Quick Actions','Zap')+'<div class="pair small">'+add('projects','New Project')+B('Import (GitHub)','github')+B('Project Idea','idea')+B('Templates','filter:2')+B('Join Challenge','challenge')+B('Publish / Share','projectShare')+'</div>') }${panel(title('Projects for You','Target')+['School Students','College Students','Competitive Exams','Engineering','General Practice'].map((t,i)=>B(t+' →','idea:'+i,'item','BookOpen')).join(''))}${panel(title('Learning Roadmap','BookOpen',B('View All →','road','plain'))+D.road.map((s,i)=>B(s,'road','item',D.steps[i]==100?'SquareCheckBig':'Square')).join(''))}</div></div><br>${panel('<div class="flex between wrap"><b>🔥 Popular Project Categories</b>'+['Web Apps','Mobile Apps','Desktop Apps','AI/ML','Data Analysis','IoT','Games','Mini Projects'].map((s,i)=>B(s,'idea:'+i,'pill')).join('')+'</div>')}`}
+return top('Your projects and challenges',add('projects','New Project')+B('GitHub','github','','Github'))+metrics([['Total Projects',a.length,'Folder',7],['In Progress',a.length-n,'Play'],['Completed',n,'CircleCheck'],['Featured',a.filter(x=>x.fav).length,'Star',4],['Challenges',a.filter(x=>x.kind=='Challenges').length,'Trophy',7]],['Overall Progress',percent(n,a.length)])+`<div class="grid split" style="grid-template-columns:1fr 24%"><div class="col">${tabs(filters,filter,'filter','big')}<div class="tools"><input id="local" placeholder="Search projects...">${[groupsFor('projects'),['Beginner','Intermediate','Advanced'],['Completed','In Progress']].map((g,i)=>`<select data-proj="${i}"><option value="">All ${['Subjects','Levels','Status'][i]}</option>${opts(g,[cat,view,sort][i])}</select>`).join('')}${plain('List','projectList')}</div><div class="${D.vertical?'col':'tiles'}">${rows.map(x=>panel(`<div style="position:relative"><img alt="" loading="lazy" src="art/p${projectCover(x)}.webp"><div class="flex" style="position:absolute;right:0;top:0;background:#000a;border-radius:.7rem;color:white">${star('projects',x)}${x.url?plain('ExternalLink','open:projects:'+x.id):''}${more('projects',x)}</div></div><button class="plain full" style="text-align:left;display:block" data-do="edit:projects:${x.id}"><h3>${esc(x.title)}</h3><p>${esc(x.body)}</p>${(x.tags||'').split(',').map((t,i)=>tag(t,i)).join(' ')}<div class="flex"><div class="grow">${track(x.progress)}</div><b>${+x.progress}%</b></div></button>`,'project searchable')).join('')||none}</div></div><div class="col">${panel(title('Quick Actions','Zap')+'<div class="pair small">'+add('projects','New Project')+B('Import (GitHub)','github')+B('Project Idea','idea')+B('Templates','filter:2')+B('Join Challenge','challenge')+B('Publish / Share','projectShare')+'</div>') }${panel(title('Projects for You','Target')+['School Students','College Students','Competitive Exams','Engineering','General Practice'].map((t,i)=>B(t,'idea:'+i,'item','BookOpen')).join(''))}${panel(title('Learning Roadmap','BookOpen',B('View all','road','plain'))+D.road.map((s,i)=>B(s,'road','item',D.steps[i]==100?'SquareCheckBig':'Square')).join(''))}</div></div><br>${panel('<div class="flex between wrap"><b>Project categories</b>'+['Web Apps','Mobile Apps','Desktop Apps','AI/ML','Data Analysis','IoT','Games','Mini Projects'].map((s,i)=>B(s,'idea:'+i,'pill')).join('')+'</div>')}`}
 function resources(){
 let a=D.resources,rows=a.filter(x=>(!cat||(resourcePlaylist?cat===x.playlist:cat===x.subject))&&(filter==='All'||filter===x.type)&&(!D.saved||x.fav))
 filters=['All',...types]
@@ -752,7 +1096,7 @@ if(!x.url)return editor('resources',id)
 let u=new URL(x.url),host=u.hostname.replace(/^www\./,''),y=host==='youtu.be'?u.pathname.slice(1):['youtube.com','m.youtube.com','youtube-nocookie.com'].includes(host)?u.searchParams.get('v')||u.pathname.split('/').pop():null,v=host==='vimeo.com'?u.pathname.split('/').pop():null
 if(!['http:','https:'].includes(u.protocol))return
 let src=y&&/^[\w-]+$/.test(y)?'https://www.youtube-nocookie.com/embed/'+y+'?autoplay=1&playsinline=1&fs=0':v&&/^\d+$/.test(v)?'https://player.vimeo.com/video/'+v+'?autoplay=1':host==='drive.google.com'&&u.pathname.includes('/file/d/')?u.origin+u.pathname.split('/view')[0]+'/preview':''
-modal(x.title,'<div id="player"><button id="exitVideo" aria-label="Exit fullscreen">✕</button>'+(src?`<iframe title="Study video" allow="autoplay; fullscreen" allowfullscreen src="${esc(src)}"></iframe>`:`<video autoplay controls controlslist="nofullscreen" playsinline src="${esc(x.url)}"></video>`)+'</div><button id="wideVideo" class="primary">Fullscreen</button>'+B('Open original ↗','open:resources:'+id,'plain cyan'),true)
+modal(x.title,'<div id="player"><button id="exitVideo" aria-label="Exit fullscreen">'+icon('X')+'</button>'+(src?`<iframe title="Study video" allow="autoplay; fullscreen" allowfullscreen src="${esc(src)}"></iframe>`:`<video autoplay controls controlslist="nofullscreen" playsinline src="${esc(x.url)}"></video>`)+'</div><button id="wideVideo" class="primary">Fullscreen</button>'+B('Open original ↗','open:resources:'+id,'plain cyan'),true)
 const player=$('#player')
 let locked=false,active=false
 function reset(){
@@ -833,17 +1177,17 @@ function customCats(){try{return JSON.parse(localStorage.getItem(dataKey+'.categ
 function quizzes(){
  if(quiz){
  let x=quiz.list[quiz.i],answered=quiz.response!=null,correct=x.options[quiz.response]===x.answer
- return top(quiz.title,B('End Quiz','endQuiz'))+panel(`<div class="col question9">${title('Question '+(quiz.i+1)+' of '+quiz.list.length,'CircleHelp',tag(quiz.score+' correct',2))}${track((quiz.i+1)*100/quiz.list.length)}<small>${esc(x.origin||'Open Trivia DB')}</small><h2>${esc(x.q)}</h2>${x.options.map((s,i)=>B(s,'answer:'+i,'answer9 '+(!answered?'':s===x.answer?'right9':i===quiz.response?'wrong9':''))).join('')}${answered?`<b class="${correct?'green':'red'}">${correct?'Correct!':'Correct answer · '+esc(x.answer)}</b>${x.page?`<small>Adapted from <a target="_blank" rel="noopener" href="https://en.wikipedia.org/?curid=${Number(x.page)}">Wikipedia contributors · ${esc(x.answer)}</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small>`:''}${B(quiz.i+1===quiz.list.length?'Finish Quiz':'Next Question','next','primary')}`:''}</div>`)
+ return top(esc(quiz.title),B('End Quiz','endQuiz'))+panel(`<div class="col question9">${title('Question '+(quiz.i+1)+' of '+quiz.list.length,'CircleHelp',tag(quiz.score+' correct',2))}${track((quiz.i+1)*100/quiz.list.length)}<small>${esc(x.origin||'Open Trivia DB')}</small><h2>${esc(x.q)}</h2>${x.options.map((s,i)=>B(s,'answer:'+i,'answer9 '+(!answered?'':s===x.answer?'right9':i===quiz.response?'wrong9':''))).join('')}${answered?`<b class="${correct?'green':'red'}">${correct?'Correct!':'Correct answer · '+esc(x.answer)}</b>${x.page?`<small>Adapted from <a target="_blank" rel="noopener" href="https://en.wikipedia.org/?curid=${Number(x.page)}">Wikipedia contributors · ${esc(x.answer)}</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></small>`:''}${B(quiz.i+1===quiz.list.length?'Finish Quiz':'Next Question','next','primary')}`:''}</div>`)
  }
  let subjects=[...new Set([...D.subjects,...D.topics.map(x=>x.subject)])]
  let history=D.attempts.map((x,i)=>`<div class="flex record"><div class="grow"><b>${esc(x.title)}</b><br><small>${pretty(x.date)} · ${x.score} / ${x.total} correct</small></div>${tag(percent(x.score,x.total)+'%',2)}${plain('Trash2','delAttempt:'+i)}</div>`).join('')
- return top('Practice a subject, pick topics or search online.',dateBtn(),'Quiz Center')+metrics([['Topics',D.topics.length,'BookOpen'],['Attempts',D.attempts.length,'Layers'],['Best accuracy',Math.max(0,...D.attempts.map(x=>percent(x.score,x.total)))+'%','Target']])+`<div id="quizStatus" role="status"></div><div class="quizGrid">
+ return top('Practice by subject or topic',dateBtn(),'Quiz Center')+metrics([['Topics',D.topics.length,'BookOpen'],['Attempts',D.attempts.length,'Layers'],['Best accuracy',Math.max(0,...D.attempts.map(x=>percent(x.score,x.total)))+'%','Target']])+`<div id="quizStatus" role="status"></div><div class="quizGrid">
  ${panel(title('Syllabus quiz','GraduationCap')+`<label>Practice mode<select id="qmode"><option>All subjects</option><option>One subject</option><option>Selected topics</option></select></label>
  <label id="oneSub" hidden>Subject<select id="qsub">${opts(subjects)}</select></label>
  <details id="chooseTopics"><summary>Browse syllabus · ${subjects.length} subjects</summary><div class="tree9">${subjects.map(s=>`<details><summary>${esc(s)}</summary>${D.topics.map((x,i)=>x.subject===s?`<label><input type="checkbox" value="${i}">${esc(x.group)} · ${esc(x.title)}</label>`:'').join('')||none}</details>`).join('')||B('Add topics','go:1')}</div><div class="flex quizOK">${B("OK","quizOK","primary","Check")+B("Select all","quizAll")+B("Clear","quizClear")}</div></details><small id="selected9"></small>
  <div class="pair"><label>Questions<select id="count">${opts([1,5,10,15,20],5)}</select></label><label>Source<select id="source9"><option>Online + fallback</option><option>Offline practice</option></select></label></div>
  ${B('Start syllabus quiz','startQuiz','primary','Play')}<small>Online mode sends only selected subject and topic names to Wikipedia. Offline mode uses your syllabus and saved explanations.</small>`,'col')}
- ${panel(title('Online Trivia Quiz','Globe')+`<label>Search any topic<input type="search" id="qsearch" maxlength="100" placeholder="e.g. Solar system or JavaScript"></label><div class="flex"><select id="category" aria-label="Category"><option value="">Any Category</option>${categories9.map((c,i)=>`<option value="${i+9}">${esc(c)}</option>`).join('')}${customCats().map((c,i)=>`<option value="c${i}">${esc(c)}</option>`).join('')}</select>${B('Add category','addCategory','','Plus')}</div><div class="pair"><label>Questions<select id="amount">${opts([1,5,10,15,20],5)}</select></label><label>Difficulty<select id="diff">${opts(['Any Difficulty','Easy','Medium','Hard'])}</select></label></div>${B('Load online quiz','trivia','primary','Globe')}<small>Search and custom categories use Wikipedia. Standard category and difficulty filters use Open Trivia DB. Available questions may vary.</small>`,'col')}</div>${panel(title('Quiz history','History')+(history||none))}`
+ ${panel(title('Online quiz','Globe')+`<label>Search any topic<input type="search" id="qsearch" maxlength="100" placeholder="e.g. JavaScript"></label><div class="flex"><select id="category" aria-label="Category"><option value="">Any Category</option>${categories9.map((c,i)=>`<option value="${i+9}">${esc(c)}</option>`).join('')}${customCats().map((c,i)=>`<option value="c${i}">${esc(c)}</option>`).join('')}</select>${B('Add category','addCategory','','Plus')}</div><div class="pair"><label>Questions<select id="amount">${opts([1,5,10,15,20],5)}</select></label><label>Difficulty<select id="diff">${opts(['Any Difficulty','Easy','Medium','Hard'])}</select></label></div>${B('Load online quiz','trivia','primary','Globe')}<small>Search and custom categories use Wikipedia. Standard category and difficulty filters use Open Trivia DB. Available questions may vary.</small>`,'col')}</div>${panel(title('Quiz history','History')+(history||none))}`
 }
 document.addEventListener('change',e=>{
  if(e.target.id==='qmode'||e.target.closest('#chooseTopics')){
@@ -928,8 +1272,8 @@ let start=new Date(rangeEnd+'T12:00');start.setDate(start.getDate()-period+1);le
 filters=['All','Study Time','Tasks','Projects','Quiz','Revision','Subject','History','Reports']
 let grouped=key=>[...new Set(a.map(x=>x[key]))].map(v=>{let list=a.filter(x=>x[key]===v);return {date:latest(list)[0].date,title:key==='subject'?v:list.length+' session(s)',minutes:sum(list.map(x=>+x.minutes))}})
 let sets=[a,a,t,p,q,r,grouped('subject'),a,grouped('date')],rows=sets[filters.indexOf(filter)]||a
-return top('Track, analyze and review your complete study journey.',rangeTabs()+B('Export','csv','','Download'))+metrics([['Total Study Time',hm(m),'Clock'],['Study Goal',D.goal?+(D.goal*period).toFixed(2)+'h':'Not set','Target'],['Active Days',days+' / '+period,'CalendarDays'],['Tasks',done(t)+' / '+t.length,'SquareCheckBig'],['Projects',p.filter(x=>x.progress==100).length+' / '+p.length,'Layers'],['Quizzes',q.length,'Target'],['Study Streak',(()=>{return totals().streak})()+' Days','Flame']])+tabs(filters,filter,'filter','big')+'<br>'+`<div class="grid split" style="grid-template-columns:1.3fr 1fr 1fr">${panel(title('Study Time Trend','ChartColumn')+chart())}${panel(title('Study Time by Subject','Layers')+bySubject(a,period))}${panel(title('Study History','CalendarDays',add('sessions','Manual entry'))+'<div class="list" style="max-height:13rem">'+latest(a).map(x=>`<div class="flex between">${fmt(x.date)} ${esc(x.subject)}<b>${hm(x.minutes)}</b>${x.live?tag('In progress',2):more('sessions',x)}</div>`).join('')+'</div>')}
-${panel(title('Task & Project Progress','Layers')+`<div class="flex between">${ring(percent(done(t),t.length),'Tasks',8)}${ring(percent(p.filter(x=>x.progress==100).length,p.length),'Projects',8)}</div>`)}
+return top('Track, analyze and review your complete study journey.',rangeTabs()+B('Export','csv','','Download'))+metrics([['Total Study Time',hm(m),'Clock'],['Study Goal',D.goal?+(D.goal*period).toFixed(2)+'h':'Not set','Target'],['Active Days',days+' / '+period,'CalendarDays'],['Tasks',done(t)+' / '+t.length,'SquareCheckBig'],['Projects',p.filter(x=>x.progress==100).length+' / '+p.length,'Layers'],['Quizzes',q.length,'Target'],['Study Streak',(()=>{return totals().streak})()+' Days','Flame']])+tabs(filters,filter,'filter','big')+'<br>'+`<div class="grid split" style="grid-template-columns:1.3fr 1fr 1fr">${panel(title('Study trend','ChartColumn')+chart())}${panel(title('Time by subject','Layers')+bySubject(a,period))}${panel(title('Study History','CalendarDays',add('sessions','Manual entry'))+'<div class="list" style="max-height:13rem">'+latest(a).map(x=>`<div class="flex between">${fmt(x.date)} ${esc(x.subject)}<b>${hm(x.minutes)}</b>${x.live?tag('In progress',2):more('sessions',x)}</div>`).join('')+'</div>')}
+${panel(title('Tasks & projects','Layers')+`<div class="flex between">${ring(percent(done(t),t.length),'Tasks',8)}${ring(percent(p.filter(x=>x.progress==100).length,p.length),'Projects',8)}</div>`)}
 ${panel(title('Revision Activity','RefreshCw')+`<div class="flex between">${ring(percent(done(r),r.length),'Revised',7)}<div>Revised　${done(r)}<br>Pending　${r.length-done(r)}</div></div>`)}
 ${panel(title('Consistency','CalendarDays')+`<small>${pretty(from)} – ${pretty(rangeEnd)}</small><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:.35rem">${daysOf(from,period).map(t=>`<button class="plain" style="height:1.25rem;background:${activeDates.has(t)?'var(--g)':'var(--track)'}" title="${t}" data-do="date:${t}"></button>`).join('')}</div>`)}</div><br><div class="pair">${panel(title(filter=='All'?'Study Time Report':filter,'FileChartColumn')+'<div class="list">'+(latest(rows).map(x=>`<div class="flex between">${fmt(x.date)} <span>${esc(x.title||x.subject)}</span> <b>${esc(x.minutes?hm(x.minutes):x.status|| (x.total?x.score+'/'+x.total:x.progress+'%'))}</b></div>`).join('')||none)+'</div>') }${panel(title('Key Insights','Lightbulb')+`<p>Study time per active day　<b>${hm(Math.round(m/(days||1)))}</b></p><hr><p>${t.length-done(t)} tasks left in this period. ${r.length-done(r)} topics awaiting revision.</p><br>${B('Start Study Timer','go:12','primary','Timer')}`)}</div>`}
 let fitWidth=false,pad=null,ink='Pen',inkColor='#173666',inkWidth=4,padBusy=false
@@ -939,14 +1283,14 @@ function blankPad(){return {id:uid(),name:'',pages:[newSheet()],index:0,size:'A4
 function padPage(){
 pad??=blankPad()
 let controls=['Pen','Highlighter','Eraser','Line','Rectangle','Circle','Text']
-return `<div id="studio"><div class="flex padHead wrap">${icon('PenTool')}<strong>Writing Pad</strong><input id="inkTitle" class="grow" maxlength="140" placeholder="Untitled note" value="${esc(pad.name)}">${B('New','pad:new','','Plus')+B('Save to Notes','pad:save','primary','FileText')+B('Download','pad:download','','Download')+B('Hide tools','pad:tools')+B('Fullscreen','pad:full')}</div>
+return `<div id="studio"><div class="flex padHead wrap">${navigation.button()}${icon('PenTool')}<strong>Writing Pad</strong><input id="inkTitle" class="grow" maxlength="140" placeholder="Untitled note" value="${esc(pad.name)}">${B('New','pad:new','','Plus')+B('Save to Notes','pad:save','primary','FileText')+B('Download','pad:download','','Download')+B('Hide tools','pad:tools')+B('Fullscreen','pad:full')}</div>
 <div class="padTools flex wrap">${controls.map(t=>B(t,'pad:'+t,t===ink?'active':'',({Pen:'PenTool',Highlighter:'Highlighter',Eraser:'Eraser',Line:'Minus',Rectangle:'Square',Circle:'Circle',Text:'Type'})[t])).join('')}
 <label>Ink <input aria-label="Ink colour" type="color" id="inkColor" value="${inkColor}"></label><label>Width <input id="inkWidth" type="range" min="1" max="24" value="${inkWidth}"></label>
 ${B('Undo','pad:undo','','Undo2')+B('Redo','pad:redo','','Redo2')}
 <label>Paper <select id="inkSize">${opts(Object.keys(papers),pad.size)}</select></label><label>Page <input aria-label="Page colour" id="inkPaper" type="color" value="${pad.paper}"></label><select aria-label="Page pattern" id="inkGuide">${opts(['Ruled','Plain','Grid','Dots'],pad.guide)}</select>
 ${B(fitWidth?'Fit page':'Fit width','pad:zoom')+B('Clear page','pad:clear','danger')}</div>
 <div class="sheetArea"><canvas id="sheet" aria-label="Writing surface"></canvas></div>
-<div class="padFoot flex wrap">${B('‹','pad:prev')} Page ${pad.index+1} / ${pad.pages.length} ${B('›','pad:next')+B('Add page','pad:add','','Plus')}${pad.pages.length>1?B('Delete page','pad:delete','danger'):''}<small id="inkState" class="end">${pad.dirty?'Unsaved changes':pad.saved?'Saved in Notes':'Write with a mouse, pen or touch'}</small></div></div>`}
+<div class="padFoot flex wrap">${plain('ChevronLeft','pad:prev')} Page ${pad.index+1} / ${pad.pages.length} ${plain('ChevronRight','pad:next')+B('Add page','pad:add','','Plus')}${pad.pages.length>1?B('Delete page','pad:delete','danger'):''}<small id="inkState" class="end">${pad.dirty?'Unsaved changes':pad.saved?'Saved in Notes':'Write with a mouse, pen or touch'}</small></div></div>`}
 function dirty(){pad.dirty=true;if($('#inkState'))$('#inkState').textContent='Unsaved changes'}
 function drawLine(c,l,w,h){
 let pts=l.points.map(([x,y])=>[x*w,y*h]),[x,y]=pts[0],[a,b]=pts.at(-1)
@@ -1100,15 +1444,15 @@ function logChange(k,x,previous){
 function syncFocus(){let b=$('[data-do="focus"]');if(b){b.textContent=focusMode?'Exit fullscreen':'Fullscreen';b.setAttribute('aria-label',b.textContent)}}
 function sky(){
 let {reading:r,place,error}=weatherState
-let scene='night',label='Set your location',info='Choose a city or use your location'
+let scene='night',label=esc(place?.name||'Choose district'),info=error?'Weather unavailable · Retry':weatherState.busy?'Checking weather…':'Choose a city or use your location'
 if(r){
 let time=new Date(Date.now()+r.offset*1000).toISOString().slice(11,16),mins=t=>Number(t?.slice(0,2))*60+Number(t?.slice(3))
 let code=r.weather_code
 scene=code===45||code===48?'cloudy':code>3?'rain':Math.abs(mins(time)-mins(r.rise))<40?'sunrise':Math.abs(mins(time)-mins(r.set))<40?'sunset':r.is_day?code>1?'cloudy':'day':'night'
-label=Math.round(r.temperature_2m)+'°C · '+weatherText(code)
+label=Math.round(r.temperature_2m)+'°C · '+weatherLabel(r)
 info=esc(place?.name)+' · '+(error||Date.now()-r.at>1200000?'Last '+new Date(r.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' · ':'')+'Sunrise '+(r.rise||'—')+' · Sunset '+(r.set||'—')
 }
-return `<button class="sky ${scene}" data-do="weather">${icon(r?weatherIcon(r.weather_code,r.is_day):'CloudSun')}<span><b>${label}</b><br>${info}</span></button>`}
+return `<button class="sky ${scene}" data-do="weather">${icon(r?weatherGlyph(r):'CloudSun')}<span><b>${label}</b><br>${info}</span></button>`}
 function sessionsList(list){return list.map(x=>`<div class="flex record"><div class="grow"><b>${esc(x.title)}</b><br><small>${esc(x.subject)} · ${pretty(x.date)}${x.source?' · '+esc(x.source):''}</small></div>${hms(+x.minutes*60000)}${x.live?tag('Live',2):more('sessions',x)}</div>`).join('')||none}
 function bySubject(list,days,target=Number(D.goal)*60*days){
  const groups=new Map()
@@ -1121,14 +1465,13 @@ function bySubject(list,days,target=Number(D.goal)*60*days){
  }).join('')
 }
 function topicOptions(s){return opts(D.topics.filter(x=>x.subject==s).map(x=>x.title))}
-let tool=0,alarmAudio,lastCheckpoint=0,lastLive=-1
+let tool=0,alarmAudio,lastCheckpoint=0
 const tools9=['Timer','Stopwatch','Clock','Alarm']
 const hms=ms=>{let s=Math.max(0,Math.floor(ms/1000+1e-8));return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':')}
 function discardSession(t){
  if(!t)return
  if(D.timer===t)D.timer=D.held||null
  D.held=null
- lastLive=-1
 }
 function sessionFor(watch=tool===1){
  return [D.timer,D.held].find(t=>t&&!!t.watch===watch)
@@ -1146,11 +1489,19 @@ function liveRows(t=D.timer){
  if(left>.001)parts[t.date+'@'+t.hour]=(parts[t.date+'@'+t.hour]||0)+left
  return Object.entries(parts).filter(([,v])=>v>0).map(([k,v])=>({date:k.split('@')[0],hour:+k.split('@')[1],minutes:v/60000,title:t.topic||tools9[+!!t.watch],source:t.watch?'Stopwatch':'Timer',subject:t.subject,live:true}))
 }
-const studyRows=()=>D.sessions.concat(liveRows(),D.held?liveRows(D.held):[])
+const studyRows=()=>D.sessions
 let clockAnchor=null
 function pulse(){
  let t=D.timer
  if(!t?.start)return
+ if(!ownsClock(t)){
+  if(Date.now()-t.start>90000){
+   t.start=0
+   save(true)
+   toast('Timer connection lost. Resume the draft to continue.')
+  }
+  return
+ }
  const mono=performance.now()
  if(clockAnchor?.timer!==t)clockAnchor={timer:t,mono,epoch:t.start}
  const now=clockAnchor.epoch+Math.floor(mono-clockAnchor.mono)
@@ -1165,8 +1516,11 @@ function pulse(){
  t.buckets[key]=(t.buckets[key]||0)+next-at;t.ms+=next-at;at=next
  }
  t.start=now
- if(!t.watch&&t.ms>=Math.round(t.goal*60000)){t.start=0;save();inbox.scan({type:'timer',code:'timer|'+(t.noticeId||uid()),title:'Timer complete',text:(t.topic||t.subject||'Focus')+' · '+hms(t.ms)+' · Save your session.'})}
- else if(now-lastCheckpoint>15000){lastCheckpoint=now;save(true)}
+ if(!t.watch&&t.ms>=Math.round(t.goal*60000)){t.start=0;save(true);inbox.scan({type:'timer',code:'timer|'+(t.noticeId||uid()),title:'Timer complete',text:(t.topic||t.subject||'Focus')+' · '+hms(t.ms)+' · Save your session.'})}
+ else{
+  shareTimer()
+  if(now-lastCheckpoint>(timerBus?15000:1000)){lastCheckpoint=now;save(true)}
+ }
 }
 function unlock(){
  try{alarmAudio??=new AudioContext();alarmAudio.resume().catch(()=>{})}catch{}
@@ -1181,25 +1535,27 @@ function sound(){
 }
 function alarmTime(){return Number(localStorage.getItem(dataKey+'.alarm'))}
 function timer(){
+ startProgressView(today,D.goal)
  let t=sessionFor(),subs=[...new Set([t?.subject,...D.subjects,...groupsFor('tasks'),'General'].filter(Boolean))],lock=t?'disabled':'',watch=tool===1
  let dial=`<div class="dial"><small id="dialState"></small><strong id="clock"></strong><small id="dialLabel"></small></div>`
  let controls=tool===3?`<div class="center"><h2>${alarmTime()?new Date(alarmTime()).toLocaleString():'Set a reminder'}</h2><p>Keep this tab open with sound enabled.</p></div><input aria-label="Alarm time" id="alarmAt" type="time" required value="${new Date(Date.now()+300000).toTimeString().slice(0,5)}"><div class="flex center">${B('Set alarm','setAlarm','primary','Bell')+(alarmTime()?B('Cancel alarm','cancelAlarm','danger'):'')}</div>`:
  tool===2?`<div class="clockFormat" role="group" aria-label="Clock format">${[12,24].map(h=>B(h+' hour','clockFormat:'+h,clock12()===(h===12)?'active':'').replace('<button','<button aria-pressed="'+(clock12()===(h===12))+'"')).join('')}</div><div class="center">${pretty(day())} · ${Intl.DateTimeFormat().resolvedOptions().timeZone}</div>`:
- `<div class="pair"><label>Subject<select id="timerSub" ${lock}>${opts(subs,t?.subject)}</select></label><label>Topic<input id="topicName" maxlength="160" list="suggest" placeholder="What are you studying?" value="${esc(t?.topic)}" ${lock}><datalist id="suggest">${topicOptions(subs[0])}</datalist></label></div>${watch?'':`<div class="timeInputs">${['Hours','Minutes','Seconds'].map((label,i)=>`<label>${label}<input id="dur${i}" type="number" min="0" max="${i?59:999}" value="${+(hms((t?.goal||25)*60000).split(':')[i])}" ${lock}></label>`).join('')}</div>${t?'':'<div class="flex center wrap">'+[15,25,45,60].map(n=>B(n+' min','presetTime:'+n,'pill')).join('')+'</div>'}`}
+ `<div class="pair"><label>Subject<select id="timerSub" ${lock}>${opts(subs,t?.subject)}</select></label><label>Topic<input id="topicName" maxlength="160" list="suggest" placeholder="e.g. JavaScript functions" value="${esc(t?.topic)}" ${lock}><datalist id="suggest">${topicOptions(subs[0])}</datalist></label></div>${watch?'':`<div class="timeInputs">${['Hours','Minutes','Seconds'].map((label,i)=>`<label>${label}<input id="dur${i}" type="number" min="0" max="${i?59:999}" value="${+(hms((t?.goal||focusMinutes)*60000).split(':')[i])}" ${lock}></label>`).join('')}</div>${t?'':'<div class="flex center wrap">'+[15,25,45,60].map(n=>B(n+' min','presetTime:'+n,'pill')).join('')+'</div>'}`}
  <div class="flex wrap center">${B(t?.start?'Pause':t?'Resume':'Start','toggleTimer','primary','Timer')+B(watch?'Stop & save':'Save Session','finishTimer','','Check')+B(watch?'Reset stopwatch':'Reset timer','resetTimer','danger','RotateCcw')}</div>`
- return top('Track focus time against your daily goal.',B(focusMode?'Exit fullscreen':'Fullscreen','focus')+add('sessions','Manual entry'))+`<div class="planner timerLayout"><div id="sky">${sky()}</div><div class="col">${panel(tabs(tools9,tools9[tool],'tool','big')+dial+controls+(tool<2&&D.timer?.start&&t!==D.timer?'<small class="center">Starting this will pause the running '+(D.timer.watch?'stopwatch':'timer')+'.</small>':''),'focusPanel col'+(watch?' watchPanel':''))}</div><div class="col">${panel(title('Daily goal','Timer',B('Dashboard','go:0','plain'))+'<div id="todayLive"></div>')}${panel(title('Recent sessions','Clock',B('History','go:8'))+sessionsList(latest(D.sessions).slice(0,5)))}</div></div>`
+ return top('Track your focus sessions',navigation.button()+B(focusMode?'Exit fullscreen':'Fullscreen','focus')+add('sessions','Manual entry'))+`<div class="planner timerLayout"><div id="sky">${sky()}</div><div class="col">${panel(tabs(tools9,tools9[tool],'tool','big')+dial+controls+(tool<2&&D.timer?.start&&t!==D.timer?'<small class="center">Starting this will pause the running '+(D.timer.watch?'stopwatch':'timer')+'.</small>':''),'focusPanel col'+(watch?' watchPanel':''))}</div><div class="col">${panel(title('Daily goal','Timer',B('Dashboard','go:0','plain'))+'<div id="todayLive">'+timerSummary()+'</div>')}${panel(title('Recent sessions','Clock',B('History','go:8'))+sessionsList(latest(D.sessions).slice(0,5)))}</div></div>`
 }
 function duration(){return [3600,60,1].reduce((n,v,i)=>n+v*Number($('#dur'+i)?.value||0),0)*1000}
 function tick(){
  if(day()!==today)updateDay()
  pulse()
+ paintProgress()
  if(alarmTime()&&alarmTime()<=Date.now()){
  localStorage.removeItem(dataKey+'.alarm');sound()
  if(page===12&&tool===3)render()
  if(!dlg.open)modal('Alarm',`<h2>${new Date().toLocaleTimeString()}</h2>${B('Dismiss','close','primary')}`)
  else toast('Alarm · '+new Date().toLocaleTimeString())
  }
- let t=D.timer,el=$('#clock')
+ let el=$('#clock')
  if(el){
  let t=sessionFor()
  let wall=tool>1,ms=t?.ms||0,limit=t?Math.round(t.goal*60000):duration(),watch=tool===1,ready=!!t&&!watch&&ms>=limit,now=new Date()
@@ -1207,55 +1563,26 @@ function tick(){
  $('#dialState').textContent=wall?'LOCAL TIME':watch?(t?.start?'STOPWATCH · RUNNING':t?'STOPWATCH · PAUSED':'STOPWATCH'):ready?'COMPLETE':t?.start?'IN FOCUS':t?'PAUSED':'READY'
  $('#dialLabel').textContent=wall?(clock12()?(now.getHours()<12?'AM':'PM'):'24 HOUR'):watch?'Hours · Minutes · Seconds':ready?'Save your session':t?goalPercent(ms,limit)+'% of session':'Countdown'
  $('.dial').style.setProperty('--arc',(wall?now.getSeconds()/60:watch?ms%60000/60000:ms/(limit||1))*100+'%')
- const summary=timerSummary()
- if($('#todayLive').dataset.value!==summary){$('#todayLive').dataset.value=summary;$('#todayLive').innerHTML=summary}
+ if(!wall){
+  const toggle=$('[data-do="toggleTimer"]')
+  const label=ready?'Complete':t?.start?'Pause':t?'Resume':'Start'
+  if(toggle.getAttribute('aria-label')!==label){toggle.innerHTML=icon('Timer')+label;toggle.setAttribute('aria-label',label)}
+ }
  if(!wall){$('[data-do="finishTimer"]').disabled=watch?ms<1000:!ready;$('[data-do="toggleTimer"]').disabled=ready}
  }
- if(page===8&&t&&!dlg.open&&!view&&lastLive!==Math.floor(t.ms/1000)){
- lastLive=Math.floor(t.ms/1000)
- refreshJournal()
- }
- if(page===8&&t&&!dlg.open&&view==='details'&&lastLive!==Math.floor(t.ms/1000)){
- lastLive=Math.floor(t.ms/1000)
- const fresh=document.createElement('div');fresh.innerHTML=analytics()
- for(const selector of ['.bars button small','.bars button i','.bars + p','.bars + p + .track','.summary h2','.weekRow small','.weekRow .track','.planner>.col:last-child>.panel:last-child','.planner>.col:first-child>.panel:nth-child(3)']){
-  const nodes=all('main '+selector),next=fresh.querySelectorAll(selector)
-  nodes.forEach((el,i)=>{
-   const replacement=next[i]
-   if(!replacement||el.contains(document.activeElement)||el.isEqualNode(replacement))return
-   const scroll=el.scrollTop;el.replaceWith(replacement);replacement.scrollTop=scroll
-  })
- }
- }
- if(!page&&t&&!dlg.open&&lastLive!==Math.floor(t.ms/1000)){
- lastLive=Math.floor(t.ms/1000)
- let temp=document.createElement('div');temp.innerHTML=dashboard()
- for(let selector of ['.kpis','.overview>.panel:first-child','.mid','.home .footer']){
- let a=$(selector),b=temp.querySelector(selector)
- if(a&&b){
- if(selector.startsWith('.overview')){
- const old=a.querySelector('.plot'),next=b.querySelector('.plot')
- if(old&&next){
- const idx=[...old.querySelectorAll('.point')].indexOf(document.activeElement)
- old.replaceWith(next)
- if(idx>=0)next.querySelectorAll('.point')[idx]?.focus({preventScroll:true})
- }
- continue}
- if(a.contains(document.activeElement)&&document.activeElement.matches('button')){
- let buttons=[...a.querySelectorAll('button')],current=buttons.indexOf(document.activeElement)
- a.innerHTML=b.innerHTML;a.querySelectorAll('button')[current]?.focus({preventScroll:true});continue
- }
- a.innerHTML=b.innerHTML
- }
- }
- }
 }
-window.addEventListener('pagehide',()=>{if(D.timer?.start){pulse();D.timer.start=0;save()}})
-window.addEventListener('pageshow',e=>{if(e.persisted&&page===12)render()})
+window.addEventListener('pagehide',()=>{if(D.timer?.start&&ownsClock(D.timer)){pulse();D.timer.start=0;save(true)}})
+window.addEventListener('pageshow',e=>{
+ if(e.persisted){
+  D=loadWorkspace()
+  refreshStudy()
+ }
+ askTimer()
+})
 
 function calendarPage(){
 let d=chosen||today,first=d.slice(0,8)+'01',short=view==='week',days=daysOf(monday(short?d:first),short?7:42),tasks=s=>[...D.tasks,...D.revision].filter(x=>x.date===s),list=D.sessions.filter(x=>x.date===d)
-return top('Plan your week and review study sessions.',B('Today','date:'+today)+B('Month','monthView',short?'':'active')+B('Week','weekView',short?'active':''))+`<div class="planner">${panel(title(short?weekLabel(days[0]):new Date(first+'T12:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'}),'CalendarDays',B('‹','slide:-1')+B('›','slide:1'))+`<div class="dates">${['Mo','Tu','We','Th','Fr','Sa','Su'].map(x=>'<small>'+x+'</small>').join('')}${days.map(s=>{let n=tasks(s).length,m=sum(D.sessions.filter(x=>x.date===s).map(x=>+x.minutes));return `<button title="${pretty(s)} · ${n} planned · ${hm(m)}" data-do="date:${s}" class="${s==d?'active':s==today?'current':!short&&s.slice(0,7)!=d.slice(0,7)?'mutedDate':''}">${+s.slice(-2)}<small>${n?'● '+n:''} ${m?'◆':''}</small></button>`}).join('')}</div><p>● Tasks & revisions　◆ Study time</p>`)}<div class="col">${panel(title(pretty(d),'CalendarDays')+'<div class="flex wrap">'+add('tasks')+add('revision')+(d<=today?add('sessions','Manual entry'):'')+'</div>'+ (tasks(d).sort((x,y)=>(x.time||'').localeCompare(y.time||'')).map(x=>{let k=D.tasks.includes(x)?'tasks':'revision';return '<div class="record flex">'+check(k,x)+'<div class="grow">'+esc(x.title)+'<br><small>'+labels[k]+' '+esc(x.time)+'</small></div>'+more(k,x)+'</div>'}).join('')||none))}${panel(title('Study · '+hm(sum(list.map(x=>+x.minutes))),'Timer')+sessionsList(list))}</div></div>`}
+return top('Plan your week and review study sessions.',B('Today','date:'+today)+B('Month','monthView',short?'':'active')+B('Week','weekView',short?'active':''))+`<div class="planner">${panel(title(short?weekLabel(days[0]):new Date(first+'T12:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'}),'CalendarDays',plain('ChevronLeft','slide:-1')+plain('ChevronRight','slide:1'))+`<div class="dates">${['Mo','Tu','We','Th','Fr','Sa','Su'].map(x=>'<small>'+x+'</small>').join('')}${days.map(s=>{let n=tasks(s).length,m=sum(D.sessions.filter(x=>x.date===s).map(x=>+x.minutes));return `<button title="${pretty(s)} · ${n} planned · ${hm(m)}" data-do="date:${s}" class="${s==d?'active':s==today?'current':!short&&s.slice(0,7)!=d.slice(0,7)?'mutedDate':''}">${+s.slice(-2)}<small>${n?'● '+n:''} ${m?'◆':''}</small></button>`}).join('')}</div><p>● Tasks & revisions　◆ Study time</p>`)}<div class="col">${panel(title(pretty(d),'CalendarDays')+'<div class="flex wrap">'+add('tasks')+add('revision')+(d<=today?add('sessions','Manual entry'):'')+'</div>'+ (tasks(d).sort((x,y)=>(x.time||'').localeCompare(y.time||'')).map(x=>{let k=D.tasks.includes(x)?'tasks':'revision';return '<div class="record flex">'+check(k,x)+'<div class="grow">'+esc(x.title)+'<br><small>'+labels[k]+' '+esc(x.time)+'</small></div>'+more(k,x)+'</div>'}).join('')||none))}${panel(title('Study · '+hm(sum(list.map(x=>+x.minutes))),'Timer')+sessionsList(list))}</div></div>`}
 
 function analytics(){
 if(!view)return studyJournal()
@@ -1279,12 +1606,12 @@ let dates=daysOf(week),focus=stats(detail?[detail]:dates),daily=dates.map(s=>sta
 let format=n=>metric===0?(n>0&&n<1?Math.floor(n*60+1e-8)+'s':hm(n)):n+([2,4].includes(metric)?'%':'')
 let lines=rows=>rows.map(x=>'<div class="record flex"><div class="grow">'+esc(x.title)+'<br><small>'+pretty(x.date)+(x.legacy?' · Record date':'')+'</small></div>'+tag(+x.value+'%',2)+'</div>').join('')||none
 return top('Select a day for details.',B('Weekly history','weekly')+B('Date ranges & export','range'))+
-`<div class="planner"><div class="col">${panel(title(weekLabel(week),'CalendarDays',(weeks.some(d=>d<week)?B('‹','week:'+weeks.find(d=>d<week)):'')+(weeks.some(d=>d>week)?B('›','week:'+weeks.filter(d=>d>week).at(-1)):'')+'<input aria-label="Jump to date" type="date" id="jump" value="'+(detail||week)+'" max="'+today+'">')+tabs(fields,fields[metric],'metric')+'<div class="bars">'+dates.map((s,i)=>`<button data-do="detail:${s}" class="${detail==s?'selected':''}"><small>${format(daily[i])}</small><i style="height:${Math.min(94,daily[i]*94/max)}px"></i>${new Date(s+'T12:00').toLocaleDateString('en-GB',{weekday:'short'})} ${+s.slice(-2)}</button>`).join('')+'</div><p>'+hm(total.m)+' studied · '+total.active+' / 7 active days · '+(goal?'Weekly goal '+hm(goal):'Set a daily target in Settings')+'</p>'+(goal?track(goalPercent(total.m,goal)):''))}
+`<div class="planner"><div class="col">${panel(title(weekLabel(week),'CalendarDays',(weeks.some(d=>d<week)?plain('ChevronLeft','week:'+weeks.find(d=>d<week)):'')+(weeks.some(d=>d>week)?plain('ChevronRight','week:'+weeks.filter(d=>d>week).at(-1)):'')+'<input aria-label="Jump to date" type="date" id="jump" value="'+(detail||week)+'" max="'+today+'">')+tabs(fields,fields[metric],'metric')+'<div class="bars">'+dates.map((s,i)=>`<button data-do="detail:${s}" class="${detail==s?'selected':''}"><small>${format(daily[i])}</small><i style="height:${Math.min(94,daily[i]*94/max)}px"></i>${new Date(s+'T12:00').toLocaleDateString('en-GB',{weekday:'short'})} ${+s.slice(-2)}</button>`).join('')+'</div><p>'+hm(total.m)+' studied · '+total.active+' / 7 active days · '+(goal?'Weekly goal '+hm(goal):'Set a daily target in Settings')+'</p>'+(goal?track(goalPercent(total.m,goal)):''))}
 ${panel(title(detail?pretty(detail):'Weekly activity','ChartColumnIncreasing',detail?B('Full week','week:'+week):'')+`<div class="summary">${fields.map((f,i)=>'<div>'+f+'<h2>'+[hm(focus.m),focus.counts[1]+' done',focus.counts[2]+'%',focus.counts[3]+' done',focus.counts[4]+'%'][i]+'</h2></div>').join('')}</div><small>Daily status snapshots · Project % averages recorded updates. Older items use record dates.</small>`)}
 ${panel(title('Study history','Clock')+sessionsList(latest(focus.a)))}
 ${['Task progress','Project progress','Revision activity'].map((s,i)=>panel(title(s)+lines([focus.t,focus.p,focus.r][i]))).join('')}</div>
 <div class="col">${panel(title('All weeks','CalendarDays')+'<div class="weekList">'+weeks.map(s=>{let v=stats(daysOf(s)),goal=targetFor(daysOf(s)),p=goalPercent(v.m,goal);return `<button class="weekRow ${s==week?'selected':''}" data-do="week:${s}">${weekLabel(s)}${goal?track(p):''}<small>${hm(v.m)} · ${goal?p+'% of goal':'No goal'}</small></button>`}).join('')+'</div>')+panel(title('By subject','BookOpen')+bySubject(focus.a,detail?1:7,targetFor(detail?[detail]:dates)))}</div></div>`}
-document.addEventListener('change',e=>{let t=e.target;if(t.id==='timerSub'){$('#suggest').innerHTML=topicOptions(t.value);$('#topicName').value=''}if(t.id==='jump'&&t.value&&t.value<=today){if(!studyLedger().has(t.value)){t.value=detail||week;return toast('No study or completed work on that date.')}week=weekStart(t.value);detail=t.value;render()}})
+document.addEventListener('change',e=>{let t=e.target;if(t.matches('.timeInputs input'))tick();if(t.id==='timerSub'){$('#suggest').innerHTML=topicOptions(t.value);$('#topicName').value=''}if(t.id==='jump'&&t.value&&t.value<=today){if(!studyLedger().has(t.value)){t.value=detail||week;return toast('No study or completed work on that date.')}week=weekStart(t.value);detail=t.value;render()}})
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&focusMode){focusMode=false;document.body.classList.remove('focused');syncFocus()}})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.open){$('aside').classList.remove('open');if(focusMode&&!document.fullscreenElement)act('focus')}})
 document.addEventListener('click',e=>{
@@ -1295,8 +1622,13 @@ if($('aside.open')&&!e.target.closest('aside,[data-do="menu"]'))closeNav()
 function updateDay(){
  let next=day()
  if(today===next)return
- if(rangeEnd===today)rangeEnd=next
+ if(!customRange&&rangeEnd===today)rangeEnd=next
  if(week===weekStart(today)&&!detail)week=weekStart(next);if(selectedYear===+today.slice(0,4))selectedYear=+next.slice(0,4);today=next;historyDay='';weekChoice='';pulse();save(true)
+ if(page===12){
+  startProgressView(today,D.goal)
+  $('#todayLive').innerHTML=timerSummary()
+  paintProgress()
+ }
  if([0,3,4,8,11,13].includes(page)){
  if(!dlg.open)render()
  else {previewGoal();dlg.addEventListener('close',()=>{if(!dlg.open)render()},{once:true})}
@@ -1307,7 +1639,7 @@ setInterval(updateDay,15000)
 let repaint
 function scheduleTick(){
  clearTimeout(repaint)
- const elapsed=D.timer?.start?D.timer.ms:0
+ const elapsed=D.timer?.start&&ownsClock(D.timer)?D.timer.ms:0
  const delay=Math.min(1000-Date.now()%1000,1000-elapsed%1000)
  repaint=setTimeout(()=>{try{tick()}finally{scheduleTick()}},delay+5)
 }
@@ -1662,7 +1994,7 @@ function voiceControls(){
  return `<div class="assistantFoot"><button type="button" class="plain" data-do="aiConfig" id="voiceBadge">${icon('AudioLines')}<span>${voiceChoice()} · ${voiceLanguage()==='hi-IN'?'हिन्दी':'English'}</span></button>
  <button id="quiet" data-do="quiet" hidden>Stop</button>
  <label title="Share a dashboard summary with Gemini for this question"><input type="checkbox" id="shareStats"> Share summary</label></div>
- <button type="button" class="pill replayAudio" data-do="retryAudio" hidden>▶ Play reply</button>
+ <button type="button" class="pill replayAudio" data-do="retryAudio" hidden>${icon('Play')} Play reply</button>
  <small id="micStatus" role="status">${window.isSecureContext?'':'Direct mic needs HTTPS or localhost.'}</small>`
 }
 function voiceSettings(){
@@ -1673,7 +2005,7 @@ function voiceSettings(){
  <div class="flex between"><b>Reply voice</b><button type="button" data-do="sampleVoice" class="pill">${icon('Play')}Preview</button></div>
  <div class="speakers">${Object.entries(voiceStyles).filter(([id])=>!Object.hasOwn(cloudBackup,id)||signedIn()).map(([id,desc])=>`<button type="button" data-do="speaker:${id}" aria-pressed="${id===voiceChoice()}">${icon(id==='Device'?'Monitor':'AudioLines')}<span>${id}<small>${desc}</small></span></button>`).join('')}</div>
  <small>Asha, Arjun, Meera and Kabir are built-in synthetic voices. Tap to hear a sample. ${signedIn()?'Online voices send text to Gemini and may incur charges.':''}</small>
- <button type="button" class="pill replayAudio" data-do="retryAudio" hidden>▶ Play audio</button><small id="playState" role="status"></small>
+ <button type="button" class="pill replayAudio" data-do="retryAudio" hidden>${icon('Play')} Play audio</button><small id="playState" role="status"></small>
  <label>Speed <b id="rateValue">${voiceSpeed()}×</b><input type="range" min=".7" max="1.5" step=".1" value="${voiceSpeed()}" id="voiceSpeed"></label>
  <label class="prefRow"><span>Compatibility player<small>Try this if built-in voices show Playing but stay silent. Tap Preview to test.</small></span><input type="checkbox" id="altPlayer" ${voiceSetting('player')==='on'?'checked':''}></label>
  <label class="prefRow"><span>Voice replies<small>Read answers to spoken questions</small></span><input type="checkbox" id="speakBack" ${voiceSetting('read')!=='off'?'checked':''}></label>
@@ -2136,7 +2468,7 @@ async function ask(q){
  }
  if(draft||local){
   x.messages.push(q,local||'Review the form and tap Add to save your changes.')
-  save();render()
+  save(true);render()
   if(draft){
    reviewAction(draft,x.id)
    voiceReply(voiceLanguage()==='hi-IN'?'जानकारी देख लें, फिर ऐड दबाएँ।':'Check the details, then tap Add.')
@@ -2197,14 +2529,22 @@ async function ask(q){
  }
 }
 }
-const settingsTabs=['General','Theme','Account','Notifications','Data & Storage','Backup & Sync','Privacy','About','AI Assistant'],presets=['Midnight','Light','Ocean','Forest','Sunset','Purple'],palettes=[{}, {},{a:'#00cfff',bg:'#001736',card:'#052447'},{a:'#00fd86',bg:'#001808',card:'#052918',b:'#00d680'},{a:'#ffad54',bg:'#240a14',card:'#381c26',b:'#fc4266'},{a:'#d584ff',bg:'#130829',card:'#25103d',b:'#9355ff'}]
+const settingsTabs=['General','Theme','Account','Notifications','Data & Storage','Backup & Sync','Privacy','About','AI Assistant']
 function settings(){
 let row=(t,i,p,buttons)=>panel(`<div class="flex wrap">${square(i)}<div class="grow"><h2>${t}</h2><small>${p}</small></div>${buttons}</div>`)
-let list=[row('Daily Study Progress Target','Target',D.goal?monthName()+' · '+monthlyTarget()+' hours'+(D.monthly?' (manual)': ' · '+monthDays()+' days'):'Set daily hours to calculate your monthly goal.',B(D.goal?D.goal+' hours/day':'Set target','goals','primary')),row('Appearance & Theme','Palette','Change app theme, colors, background, text, cards, logo and more.',B('Change Theme →','custom','primary')),row('Account','User',account?esc(account.email):'Guest workspace',B('Edit profile','editProfile')+B(account?'Manage account':'Log in',account?'profile':'auth:login','primary')+(account?'':B('Sign up','auth:signup'))),filter==='Notifications'?inbox.preferences():'',row('Data & Storage','Database','This browser keeps a local copy of your study records.',B('Export Data','export:all')),row('Backup & Sync','Cloud',account?syncLabel:'Sign in for sync. Full backups include PDFs and saved drawings.',B('Export','export:all')+B('Restore','import:all')+(!account&&localStorage.getItem('studyhub3')?B('Download previous data','legacy'):'')),row('Privacy','Shield','Signed-in workspaces sync automatically. Guest records stay in this browser. Weather may refresh automatically.',B('Clear data','clear','danger')),row('StudyHub Pro 3.0','GraduationCap','Learn · Plan · Track · Grow',B('View dashboard','go:0')),row('AI Assistant','AudioLines','Voice, language, playback speed and spoken replies.',B('Assistant settings','aiConfig','primary','Settings')+B('Open chat','go:9'))]
+let list=[row('Daily study goal','Target',D.goal?monthName()+' · '+monthlyTarget()+' hours'+(D.monthly?' (manual)': ' · '+monthDays()+' days'):'Set daily hours to calculate your monthly goal.',B(D.goal?D.goal+' hours/day':'Set target','goals','primary')),filter==='Theme'?StudyLooks.gallery(icon,appearance.design):'',row('Account','User',account?esc(account.email):'Guest workspace',B('Edit profile','editProfile')+B(account?'Manage account':'Log in',account?'profile':'auth:login','primary')+(account?'':B('Sign up','auth:signup'))),filter==='Notifications'?inbox.preferences():'',row('Data & Storage','Database','This browser keeps a local copy of your study records.',B('Export Data','export:all')),row('Backup & Sync','Cloud',account?syncLabel:'Sign in for sync. Full backups include PDFs and saved drawings.',B('Export','export:all')+B('Restore','import:all')+(!account&&localStorage.getItem('studyhub3')?B('Download previous data','legacy'):'')),row('Privacy','Shield','Signed-in workspaces sync automatically. Guest records stay in this browser. Weather may refresh automatically.',B('Clear data','clear','danger')),row('StudyHub Pro 3.0','GraduationCap','Learn · Plan · Track · Grow',B('View dashboard','go:0')),row('AI Assistant','AudioLines','Voice, language, playback speed and spoken replies.',B('Assistant settings','aiConfig','primary','Settings')+B('Open chat','go:9'))]
 filters=settingsTabs
-return top('Customize your StudyHub experience, appearance and preferences.',dateBtn())+tabs(settingsTabs,filter,'filter','big')+'<br><div class="col">'+list[settingsTabs.indexOf(filter)]+(filter=='Theme'||filter=='General'?row('Display','Monitor','Switch between light and dark.',B('Light / Dark','mode'))+(filter==='General'?row('Roadmap','Map','Edit saved milestones.',B('Manage','road')):''):'')+'</div>'}
+return top('Account and preferences',dateBtn())+tabs(settingsTabs,filter,'filter','big')+'<br><div class="col">'+list[settingsTabs.indexOf(filter)]+(filter=='General'?row('Display','Monitor','Switch between light and dark.',B('Light / Dark','mode'))+row('Roadmap','Map','Edit saved milestones.',B('Manage','road')):'')+'</div>'}
 let panelObserver
-function setupPanels(){
+let lookObserver
+function setupPanels(subjectScroll){
+ lookObserver?.disconnect()
+ const rail=$('.lookRail')
+ if(rail){
+  wheelRow(rail)
+  lookObserver=new ResizeObserver(StudyLooks.init(rail))
+  lookObserver.observe(rail)
+ }
  if(page===1){
  const panel=$('main .tri>:nth-child(2)')
  if(panel){
@@ -2232,9 +2572,14 @@ function setupPanels(){
  row.onscroll=edge;panelObserver.observe(row)
  arrow.onclick=()=>row.scrollTo({left:arrow.classList.contains('back')?0:row.scrollLeft+row.clientWidth*.78,behavior:'smooth'})
  const item=page===3&&!cat&&filter==='All'?null:row.querySelector('.selected')
- if(item){
- if(row.scrollWidth>row.clientWidth)row.scrollLeft=item.offsetLeft-row.offsetLeft-12
- if(row.scrollHeight>row.clientHeight)row.scrollTop=item.offsetTop-row.offsetTop-15
+ if(!restoreSubjects(row,subjectScroll)&&item){
+  // On first entry or explicit search only, reveal the selected item
+  // by the minimum distance necessary inside this list.
+  const outer=row.getBoundingClientRect(),inner=item.getBoundingClientRect()
+  if(inner.left<outer.left)row.scrollLeft+=inner.left-outer.left
+  else if(inner.right>outer.right)row.scrollLeft+=inner.right-outer.right
+  if(inner.top<outer.top)row.scrollTop+=inner.top-outer.top
+  else if(inner.bottom>outer.bottom)row.scrollTop+=inner.bottom-outer.bottom
  }
  edge()
  }
@@ -2261,62 +2606,6 @@ function wheelRow(row){
   row.scrollLeft+=e.deltaY*(e.deltaMode===1?22:e.deltaMode===2?row.clientWidth:1)
  },{passive:false})
 }
-function setupThemeRows(){
- const observer=new ResizeObserver(()=>rows.forEach(refresh))
- const rows=all('dialog .customTabs,dialog .presetRail')
- function refresh(row){
-  const box=row.parentElement
-  box.classList.toggle('fits',row.scrollWidth<=row.clientWidth+1)
-  row.previousElementSibling.disabled=row.scrollLeft<=1
-  row.nextElementSibling.disabled=row.scrollLeft+row.clientWidth>=row.scrollWidth-1
- }
- for(const row of rows){
-  const box=document.createElement('div')
-  box.className='themeScroller';row.before(box);box.append(row)
-  for(const dir of [-1,1]){
-   const btn=document.createElement('button')
-   btn.type='button';btn.className='themeArrow'
-   btn.setAttribute('aria-label',(dir<0?'Previous ':'Next ')+(row.matches('.customTabs')?'theme options':'presets'))
-   btn.innerHTML=icon(dir<0?'ChevronLeft':'ChevronRight')
-   btn.onclick=()=>row.scrollBy({left:dir*Math.max(100,row.clientWidth*.75),behavior:'smooth'})
-   if(dir<0)box.prepend(btn);else box.append(btn)
-  }
-  wheelRow(row)
-  row.addEventListener('scroll',()=>refresh(row),{passive:true})
-  observer.observe(row);refresh(row)
- }
- dlg.addEventListener('close',()=>observer.disconnect(),{once:true})
-}
-function custom(){
-let keys=['a','chart','progress','gridline','track','bg','text','card','nav','side','button','line','g','logo','b'],labels=['Theme Color','Chart bars','Progress','Chart lines','Track','Background','Text Color','Card Color','Navbar','Sidebar','Buttons','Borders','Effects','Logo Color','Gradient'],symbols=['Palette','ChartColumn','Gauge','Grid3x3','Minus','Image','Type','Layers','PanelTop','LayoutGrid','RectangleHorizontal','SquareDashed','Sparkles','GraduationCap','Blend']
-let preview={...D.style},mode=D.theme,index=0
-modal('Theme Customizer',`<div class="col"><p>Personalize the look and feel of StudyHub. Change colors, background, text, cards, logo and more.</p><div class="flex customTabs">${labels.map((s,i)=>'<button data-tab="'+i+'">'+icon(symbols[i])+s+'</button>').join('')}</div><div class="pair">
-<section class="panel col"><b id="currentLabel"></b><div class="flex wrap"><input type="color" id="color" style="width:4rem"><input id="hex" maxlength="7" style="width:7rem">${['#00eedd','#0085ff','#c93deb','#ff70aa','#ffbb11','#74ff04'].map(v=>'<button aria-label="'+v+'" data-swatch="'+v+'" style="background:'+v+';border-radius:50%;padding:.6rem"></button>').join('')}</div>
-<b>RGB Customization</b>${['R','G','B'].map((v,i)=>'<label class="flex rgb">'+v+'<input type="range" min="0" max="255"><b style="min-width:2rem"></b></label>').join('')}
-<b>Gradient Theme</b><div class="pair"><input aria-label="Start color" type="color" data-color="a"><input aria-label="End color" type="color" data-color="b"></div>
-<b>Quick Presets</b><div class="flex presetRail">${presets.map((t,i)=>'<button class="preset" data-preset="'+i+'" style="--color:'+(palettes[i].a||(i?'#eeeeff':'#00ffe8'))+'"><i></i>'+t+'</button>').join('')}</div></section>
-<div class="col">${panel(title('Logo Color Customization','GraduationCap')+'<h2 class="brand">StudyHub <span class="cyan">Pro</span></h2><div class="pair"><label>Logo accent<input type="color" data-color="logo"></label><label>Text<input type="color" data-color="text"></label></div>')}
-${panel(title('Live Preview','Monitor')+'<div class="mini"><b>StudyHub</b><hr><div class="flex"><div class="col"><span class="primary pill" style="padding:.38rem">Dashboard</span>Notes<br>Tasks<br>Resources</div><div class="grow">'+panel('Study Goal'+track(62))+panel('Chart<div class="previewBars"><i></i><i></i><i></i></div>')+'</div></div></div>')}</div></div><div class="flex wrap themeActions">${B('Reset to Default','defaultColors','','RotateCcw')}${B('Cancel','close','end')}<button id="apply" class="primary">✓ Apply Theme</button></div></div>`,true)
-setupThemeRows()
-function update(){
-let r=document.documentElement;r.className=mode=='Light'?'light':'';r.removeAttribute('style')
-Object.entries(preview).forEach(([k,v])=>r.style.setProperty('--'+k,v))
-let read=k=>getComputedStyle(r).getPropertyValue('--'+k).trim()||read(k=='button'?'b':'a'),hex=read(keys[index])
-$('#currentLabel').textContent=labels[index];$('#color').value=hex;$('#hex').value=hex.toUpperCase()
-all('.rgb input').forEach((el,i)=>el.nextElementSibling.textContent=el.value=parseInt(hex.slice(1+i*2,3+i*2),16))
-all('[data-color]').forEach(x=>x.value=read(x.dataset.color))
-all('[data-tab]').forEach((x,i)=>x.className=i==index?'active':'')
-}
-function set(v){preview[keys[index]]=v;update()}
-all('[data-tab]').forEach((el,i)=>el.onclick=()=>{index=i;update()})
-all('.rgb input').forEach(el=>el.oninput=()=>set('#'+all('.rgb input').map(e=>(+e.value).toString(16).padStart(2,'0')).join('')))
-$('#color').oninput=e=>set(e.target.value)
-$('#hex').onchange=e=>/^#[a-f0-9]{6}$/i.test(e.target.value)?set(e.target.value):update()
-all('[data-swatch]').forEach(el=>el.onclick=()=>set(el.dataset.swatch))
-all('[data-color]').forEach(el=>el.oninput=()=>{preview[el.dataset.color]=el.value;update()})
-all('[data-preset]').forEach(x=>x.onclick=()=>{mode=presets[x.dataset.preset];preview={...palettes[x.dataset.preset]};update()})
-$('#apply').onclick=()=>{D.theme=mode;D.style=preview;save();dlg.close();render();toast('Theme saved')};dlg.onclose=()=>{theme();dlg.onclose=null};update()
-}
 function download(name,blob){let el=document.createElement('a');el.href=URL.createObjectURL(blob);el.download=name;el.click();setTimeout(()=>URL.revokeObjectURL(el.href),30000)}
 async function openItem(k,id){let x=find(k,id);if(x.pad)return openPad(x);if(x.hasPdf)return pdfView(x);if(x.url&&/^https?:\/\//i.test(x.url))return window.open(x.url,'_blank','noopener');modal(x.title,x.hasPdf?`<iframe data-id="${x.id}" id="pdf" style="height:65vh"></iframe>`:`<div class="book">${esc(x.body)}</div>`,true);if(x.hasPdf)showPdf()}
 function searchAll(q=''){
@@ -2341,7 +2630,7 @@ function locate(k,x,subject){
  if(k==='resources')D.saved=false
  if(page===1)$('main .tri')?.removeAttribute('data-subject')
  go(keys.indexOf(k))
- if(k==='topics'){cat=subject??x.subject;render()}
+ if(k==='topics'){cat=subject??x.subject;render({revealSubject:true})}
  if(k==='notes'){chosen=x.id;render()}
  const node=x?all('main [data-do]').find(el=>el.dataset.do==='edit:'+k+':'+x.id)?.closest('.searchable'):$('main .subjectCards .selected')
  if(!node)return toast('Item unavailable')
@@ -2396,7 +2685,7 @@ async function restoreFiles(rows,attachments,scope){
 function backup(){modal('Backup & Sync',`<div class="col"><p>Full backups include PDFs and saved drawings. Save open drawings first.</p><small class="syncState">${esc(syncLabel)}</small>${account?B("Sync now","sync"):""}<p></p>${B('Full backup','export:all')+B('Records only','export:records') }${B('Restore backup','import:all')}${page==1?B('Export syllabus JSON','export:topics'):''}</div>`)}
 function importData(k){form('Import '+k,field('file','StudyHub JSON file','','file','accept=".json" required'),async({file})=>{let scope=dataKey,raw=JSON.parse(await file.text()),full=k==='all'&&raw.format==='StudyHub-8',data=full?raw.records:raw,rows=k=='all'?data:{[k]:data}
 if(k==='all'){rows.daily??=[];rows.resourceFolders??=[]}
-if(!Object.keys(rows).every(key=>Object.hasOwn(base,key)||['timer','held','temp','saved','model','vertical'].includes(key)))throw Error('Invalid backup.')
+if(!Object.keys(rows).every(key=>Object.hasOwn(base,key)||['timer','held','temp','saved','model','vertical','design'].includes(key)))throw Error('Invalid backup.')
 if(k=='all'&&!Object.keys(base).every(key=>Object.hasOwn(data,key)))throw Error('Incomplete backup.')
 for(let key of Object.keys(base))if(Array.isArray(base[key])&&(k=='all'||k==key)){
 if(!Array.isArray(rows[key]))throw Error('Invalid list.')
@@ -2423,6 +2712,7 @@ if((key!='attempts'||x.id!=null)&&(!x.id||!/^[a-z0-9-]+$/i.test(x.id)))throw Err
 for(let [prop,v] of Object.entries(x))if(prop==='history'&&Array.isArray(v)&&v.every(e=>/^\d{4}-\d\d-\d\d$/.test(e?.date)&&Number.isFinite(e.value)))continue;else if(!['title','body','subject','tags','group','tag','playlist','url','messages','level','kind'].includes(prop)&&!/^[-+%:°\w .]*$/.test(String(v)))throw Error('Invalid field.')
 }}
 if(k=='all'&&(!data.style||typeof data.style!='object'||!Number.isFinite(data.goal)||!Number.isFinite(data.monthly)||data.temp&& !/^-?[0-9]+°C$/.test(data.temp)))throw Error('Invalid settings.')
+if(rows.design&&!StudyLooks.choices.some(([id])=>id===rows.design))throw Error('Invalid theme.')
 if(rows.style&&!Object.entries(rows.style).every(([key,v])=>/^[a-z]+$/.test(key)&&/^#[a-f0-9]{6}$/i.test(v)))throw Error('Invalid theme.')
 if(k=='all'){
 for(let key of ['road','groups','categories','subjects','playlists','folders','resourceFolders'])if(rows[key].some(x=>typeof x!='string'))throw Error('Bad group data.')
@@ -2458,25 +2748,44 @@ case 'setAlarm':{
  at.setHours(+h,+m,0,0);if(+at<=Date.now())at.setDate(at.getDate()+1)
  unlock();localStorage.setItem(dataKey+'.alarm',+at);break}
 case 'cancelAlarm':localStorage.removeItem(dataKey+'.alarm');break
+case 'quickFocus':
 case 'toggleTimer':{
+ const quick=a==='quickFocus'
  unlock();pulse()
+ if(quick){
+  // The dashboard uses the same draft as the full timer. Stale controls
+  // cannot reset, switch or overwrite a session that has just completed.
+  if(page!==0||k!==focusAction(D.timer))return tick()
+  tool=Number(!!D.timer?.watch)
+  if(k==='save')return act('finishTimer')
+  if(k==='start'&&(weekChoice||customRange)){weekChoice='';customRange=false;period=7;rangeEnd=today}
+ }
  const current=sessionFor()
  if(current&&!current.watch&&current.ms>=Math.round(current.goal*60000))return tick()
- if(!current&&tool===0&&(!duration()||all('.timeInputs input').some(el=>!el.checkValidity())))return toast('Enter a duration. Minutes and seconds must be between 0 and 59.')
+ if(!quick&&!current&&tool===0&&(!duration()||all('.timeInputs input').some(el=>!el.checkValidity())))return toast('Enter a duration. Minutes and seconds must be between 0 and 59.')
  if(D.timer&&D.timer!==current){
  D.timer.start=0;D.held=D.timer;D.timer=current||null
  }
  if(current){D.timer=current;current.start=current.start?0:Date.now()}
  else{
- D.timer={noticeId:uid(),date:day(),hour:new Date().getHours(),start:Date.now(),ms:0,watch:tool===1,goal:tool===1?0:duration()/60000,subject:$('#timerSub').value,topic:$('#topicName').value.trim(),buckets:{}}
+ D.timer={noticeId:uid(),date:day(),hour:new Date().getHours(),start:Date.now(),ms:0,watch:tool===1,goal:tool===1?0:quick?focusMinutes:duration()/60000,subject:quick?'General':$('#timerSub').value,topic:quick?'':$('#topicName').value.trim(),buckets:{}}
  }
  historyDay=''
+ if(D.timer.start){
+  D.timer.owner=tabId;D.timer.run=uid();lastSignal=-1;lastCheckpoint=D.timer.start
+ }
  clockAnchor=D.timer.start?{timer:D.timer,mono:performance.now(),epoch:D.timer.start}:null
+ if(quick){
+  save(true);render()
+  $('#focusControl')?.focus({preventScroll:true})
+  return
+ }
  break}
 case 'finishTimer':{
- pulse();let t=sessionFor();archiveElapsed(t)
- if(!t||t.ms<(t.watch?1000:Math.round(t.goal*60000)))return toast('Complete the timer first.')
- let rows=liveRows(t).map(({live,...x})=>({...x,id:uid()}))
+ pulse();let t=sessionFor()
+ if(!t||!Number.isFinite(t.ms)||(!t.watch&&!(Number.isFinite(t.goal)&&t.goal>0))||t.ms<(t.watch?1000:Math.round(t.goal*60000)))return toast('Complete the timer first.')
+ const token=t.noticeId||uid()
+ let rows=liveRows(t).map(({live,...x})=>({...x,id:'session-'+token+'-'+x.date+'-'+x.hour})).filter(x=>!find('sessions',x.id))
  D.sessions.unshift(...rows.reverse());discardSession(t);toast('Saved · '+hms(t.ms));break}
 case 'olderWeeks':weeksShown+=6;return render()
 case 'journalDetail':week=weekStart(k);detail=k;view='details';metric=0;$('main').scrollTop=0;break
@@ -2511,8 +2820,9 @@ case 'pdfSize':return expandPDF()
 case 'resourcePDF':return editor('resources',null,{type:'PDF'})
 case 'pad':return padAction(k)
 
+case 'back':return navigation.back()
 case 'go':return go(k)
-case 'menu':$('aside').classList.toggle('open');menuPosition();return
+case 'menu':$('aside').classList.toggle('open');menuPosition();keepMenuPosition();return
 case 'close':return dlg.close()
 case 'new':return editor(k,null,k==='resources'&&types.includes(filter)?{type:filter}:page==13&&chosen?{date:chosen}:{})
 case 'edit':if(k==='bookmarks'&&original(x))return act('visit:'+id);return editor(k,id)
@@ -2539,7 +2849,7 @@ case 'focus':{focusMode=!focusMode;document.body.classList.toggle('focused',focu
 case 'dropSubject':return modal('Delete subject?', '<p>'+esc(cat)+' and its syllabus topics will be removed. Study logs will remain.</p>'+'<div class="dialogActions">'+B('Cancel','close')+B('Delete','removeSubject','danger')+'</div>')
 case 'removeSubject':D.subjects=D.subjects.filter(s=>s!==cat);D.topics=D.topics.filter(x=>x.subject!==cat);cat=D.subjects[0]||'';dlg.close();break
 case 'delete':return modal('Delete '+labels[k]+'?', '<p>'+esc(x.title)+'</p>'+'<div class="dialogActions">'+B('Cancel','close')+B('Delete','remove:'+k+':'+id,'danger')+'</div>')
-case 'clearTimer':pulse();archiveElapsed(sessionFor());discardSession(sessionFor());dlg.close();break
+case 'clearTimer':pulse();discardSession(sessionFor());dlg.close();break
 
 case 'remove':if(k==='tasks'||k==='revision'){
  for(const date of completionDates(x)){
@@ -2549,7 +2859,22 @@ case 'remove':if(k==='tasks'||k==='revision'){
  }
 }
 if(k==='bookmarks'&&original(x))original(x).fav=false;D[k]=D[k].filter(t=>t.id!=id);if(x.hasPdf)await fileStore('delete',id);if(x.pad){await fileStore('delete','ink:'+id);if(pad?.id===id)pad=null}dlg.close();break
-case 'check':if(k!=='topics'&&!x.history&&x.date<today)x.history=[{date:x.date,value:x.status==='Completed'?100:0,legacy:true}];if(k=='topics'){x.status=x.status=='Completed'?'Pending':'Completed';save();render();return}x.status=x.status=='Completed'?'Pending':'Completed';logChange(k,x);if(k=='revision'&&x.status==='Completed')x.last=day();break
+case 'check':if(k!=='topics'&&!x.history&&x.date<today)x.history=[{date:x.date,value:x.status==='Completed'?100:0,legacy:true}];if(k==='topics'){
+ const target=all('.topicRows [data-do]').find(el=>el.dataset.do===c)
+ const old=target?.getBoundingClientRect().top
+ const scroll=$('main .tri>:nth-child(2)'),root=$('main'),list=$('.topicScroll')
+ const offsets=[root,scroll,list].map(el=>el?.scrollTop||0)
+ x.status=x.status==='Completed'?'Pending':'Completed';save(true);render()
+ const next=all('.topicRows [data-do]').find(el=>el.dataset.do===c)
+ const boxes=[root,$('main .tri>:nth-child(2)'),$('.topicScroll')]
+ boxes.forEach((e,i)=>{if(e)e.scrollTop=offsets[i]})
+ if(next&&old!=null){
+  const scroller=boxes.reverse().find(e=>e&&e.scrollHeight>e.clientHeight&&getComputedStyle(e).overflowY==='auto')
+  if(scroller)scroller.scrollTop+=next.getBoundingClientRect().top-old
+  next.focus({preventScroll:true})
+ }
+ return
+}x.status=x.status=='Completed'?'Pending':'Completed';logChange(k,x);if(k=='revision'&&x.status==='Completed')x.last=day();break
 case 'fav':if(k==='bookmarks'&&original(x))original(x).fav=false
  else x.fav=!x.fav
  if(k!=='bookmarks'||original(x))toast(k!=='bookmarks'&&x.fav?'Saved to Bookmarks':'Removed from Bookmarks')
@@ -2558,11 +2883,26 @@ case 'group':resourcePlaylist=false;cat=groupList[k];if(page!=6)filter='All';bre
 case 'groupAdd':return addGroup(k)
 case 'taskGroup':cat='';filter=k;break
 case 'layout':view=view?'':'grid';break
-case 'filter':filter=filters[k];if(page===11&&filter==='Theme'){render();return custom()}break
+case 'filter':filter=filters[k];break
+case 'slideLooks':{
+ const rail=$('.lookRail')
+ rail.scrollBy({left:Number(k)*rail.clientWidth*.8,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+ return
+}
+case 'look':{
+ const look=StudyLooks.choices.find(([key])=>key===k)
+ if(!look||page!==11)return
+ appearance.design=appearance.design===k?'':k
+ theme()
+ for(const btn of all('.chooseLook'))btn.setAttribute('aria-pressed',String(btn.dataset.do==='look:'+appearance.design))
+ toast(appearance.design?look[1]+' applied':'Original style restored')
+ return
+}
+case 'todayProgress':historyDay='';weekChoice='';customRange=false;rangeEnd=today;period=7;return render()
 case 'period':if(+k==3)return form('Custom date range',field('from','From',day(-6),'date','required')+field('to','To',today,'date','required'),v=>{let diff=(Date.parse(v.to)-Date.parse(v.from))/86400000;if(v.to>today)throw Error('Select today or earlier.');if(diff<0||diff>3650)throw Error('Select up to ten years, with the end after the start.');customRange=true;rangeEnd=v.to;period=diff+1})
 customRange=false;weekChoice='';period=[7,30,90][k];rangeEnd=today;break
 case 'tag':$('#local').value=c.slice(4);$('#local').dispatchEvent(new Event('input',{bubbles:true}));return
-case 'sync':if(channel){reportSync('Syncing…');queueSync(true);return toast('Checking cloud records…')}D=JSON.parse(localStorage.getItem(dataKey))||D;toast('Guest data is local. Sign in for account sync.');break
+case 'sync':if(channel){reportSync('Syncing…');queueSync(true);return toast('Checking cloud records…')}pulse();toast('Guest data is local. Sign in for account sync.');break
 case 'sortSubjects':D.subjects.reverse();break
 case 'renameSubject':if(!cat)return addGroup('subjects');return form('Edit Subject',field('name','Subject name',cat,'text','required'),v=>{v.name=v.name.trim();if(!v.name)throw Error('Enter a subject name.');if(v.name!=cat&&D.subjects.includes(v.name))throw Error('Subject already exists');for(let key of ['topics','tasks','revision','resources','projects','sessions','notes'])D[key].forEach(x=>{if(x.subject==cat)x.subject=v.name});if(D.timer?.subject===cat)D.timer.subject=v.name;if(D.held?.subject===cat)D.held.subject=v.name;D.subjects[D.subjects.indexOf(cat)]=v.name;cat=v.name})
 case 'road':return form('Learning roadmap',D.road.map((s,i)=>'<div class="flex">'+field('m'+i,'Milestone',s,'text','maxlength="45"')+field('s'+i,'Progress (%)',D.steps[i],'number','min="0" max="100" required')+'</div>').join('')+field('add','New milestones, one per line','','area')+'<small>Clear a name to remove that row.</small>',v=>{let pairs=D.road.map((s,i)=>[v['m'+i].trim(),+v['s'+i]]).concat(v.add.split('\n').map(s=>[s.trim().slice(0,45),0])).filter(x=>x[0]);D.road=pairs.map(x=>x[0]);D.steps=pairs.map(x=>x[1])})
@@ -2583,8 +2923,8 @@ case 'export':if(k==='all')return exportWorkspace();if(k==='records')k='all';ret
 case 'import':return importData(k)
 case 'csv':{let first=new Date(rangeEnd+'T12:00');first.setDate(first.getDate()-period+1);let from=first.toLocaleDateString('sv-SE');return download('StudyTime.csv',new Blob(['Date,Subject,Minutes\n'+studyRows().filter(x=>x.date>=from&&x.date<=rangeEnd).map(x=>[x.date,'"'+String(x.subject||'General').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"',x.minutes].join(',')).join('\n')],{type:'text/csv'}))}
 case 'projectList':D.vertical=!D.vertical;break
-case 'projectShare':return modal('Copy a project link or description',D.projects.map(x=>B(x.title,'share:projects:'+x.id,'item','Copy')).join(''))
-case 'github':return form('Import a public GitHub project',field('path','Owner / repository','','text','placeholder="owner/repository" required pattern="[A-Za-z0-9._\\x2d]+/[A-Za-z0-9._\\x2d]+"'),async v=>{let r=await fetch('https://api.github.com/repos/'+v.path);if(!r.ok)throw Error('Check the repository or API limit.');let p=await r.json();if(!dlg.open)return false;D.projects.unshift({id:uid(),date:today,title:p.name,body:p.description||'',url:p.html_url,tags:p.language||'Code',progress:0,subject:'Projects',kind:'My Projects',level:'Intermediate'});filter='All'},'Import')
+case 'projectShare':return modal('Share a project',D.projects.map(x=>B(x.title,'share:projects:'+x.id,'item','Copy')).join(''))
+case 'github':return form('Import from GitHub',field('path','Owner / repository','','text','placeholder="octocat/Hello-World" required pattern="[A-Za-z0-9._\\x2d]+/[A-Za-z0-9._\\x2d]+"'),async v=>{let r=await fetch('https://api.github.com/repos/'+v.path);if(!r.ok)throw Error('Check the repository or API limit.');let p=await r.json();if(!dlg.open)return false;D.projects.unshift({id:uid(),date:today,title:p.name,body:p.description||'',url:p.html_url,tags:p.language||'Code',progress:0,subject:'Projects',kind:'My Projects',level:'Intermediate'});filter='All'},'Import')
 case 'idea':case 'challenge':return editor('projects',null,{title:['Science Quiz App','Campus Task Manager','Exam Tracker','Circuit Simulator','Interview Flashcards','IoT Dashboard','Memory Game','Pomodoro Timer'][+k||0],kind:a=='challenge'?'Challenges':'My Projects',body:'Build a working prototype, test on mobile and add a README.'})
 case 'playlist':resourcePlaylist=true;cat=D.playlists[k];filter='All';break
 case 'saved':D.saved=!D.saved;break
@@ -2592,25 +2932,15 @@ case 'play':return play(k)
 case 'endQuiz':if(confirm('End this unfinished quiz?')){quiz=null;go(5)}return
 case 'startQuiz':return launchQuiz(false)
 case 'trivia':return launchQuiz(true)
-case 'answer':if(!quiz||quiz.response!=null)return;quiz.response=+k;if(quiz.list[quiz.i].options[k]==quiz.list[quiz.i].answer)quiz.score++;break
-case 'next':if(!quiz||quiz.response==null)return;quiz.response=null;if(++quiz.i>=quiz.list.length){let {score,title,list}=quiz;D.attempts.unshift({id:uid(),score,title,total:list.length,date:today});quiz=null;modal('Quiz complete',`<div class="center"><strong>${score} / ${list.length}</strong><p>${score} correct · ${list.length-score} incorrect</p>${percent(score,list.length)}% accuracy<br><br>${B('View history','resultHistory','primary')}</div>`)}break
+case 'answer':if(!quiz||quiz.response!=null)return;requestAnimationFrame(()=>$('[data-do=next]')?.scrollIntoView({block:'nearest'}));quiz.response=+k;if(quiz.list[quiz.i].options[k]==quiz.list[quiz.i].answer)quiz.score++;break
+case 'next':if(!quiz||quiz.response==null)return;$('main').scrollTop=0;quiz.response=null;if(++quiz.i>=quiz.list.length){let {score,title,list}=quiz;D.attempts.unshift({id:uid(),score,title,total:list.length,date:today});quiz=null;modal('Quiz complete',`<div class="center"><strong>${score} / ${list.length}</strong><p>${score} correct · ${list.length-score} incorrect</p>${percent(score,list.length)}% accuracy<br><br>${B('View history','resultHistory','primary')}</div>`)}break
 case 'resultHistory':dlg.close();$('main').scrollTop=$('main').scrollHeight;return
 
-case 'resetTimer':if(!sessionFor()){render();return}return modal(tool===1?'Reset stopwatch?':'Reset timer?','<p>Discard the current day’s unsaved time? Previous days and saved history will stay.</p>'+'<div class="dialogActions">'+B('Cancel','close')+B('Reset','clearTimer','danger')+'</div>')
+case 'resetTimer':if(!sessionFor()){render();return}return modal(tool===1?'Reset stopwatch?':'Reset timer?','<p>Discard this entire unsaved session? Saved history will stay.</p>'+'<div class="dialogActions">'+B('Cancel','close')+B('Reset','clearTimer','danger')+'</div>')
 
 case 'mode':{
- const light=D.theme!=='Light'
- const oldKey=dataKey+(light?'.nightTheme':'.dayTheme')
- const nextKey=dataKey+(light?'.dayTheme':'.nightTheme')
- let prior
- try{
- localStorage.setItem(oldKey,JSON.stringify({theme:D.theme,style:D.style}))
- prior=JSON.parse(localStorage.getItem(nextKey))
- }catch{}
- const charts=Object.fromEntries(Object.entries(D.style).filter(([k])=>['chart','progress','gridline','track'].includes(k)))
- D.theme=light?'Light':prior?.theme||'Midnight'
- D.style={...prior?.style,...charts}
- theme();save(true)
+ const light=appearance.light=!appearance.light
+ theme()
  let modeButton=$('header [data-do="mode"]')
  modeButton.innerHTML=icon(light?'Moon':'Sun')
  modeButton.setAttribute('aria-label',light?'Use dark theme':'Use light theme')
@@ -2619,8 +2949,6 @@ case 'mode':{
  toast(light?'Light theme on':'Dark theme on')
  return
 }
-case 'custom':return custom()
-case 'defaultColors':$('[data-preset="0"]').click();return
 case 'profile':return profileMenu()
 case 'auth':return authPage(k,$('#authForm')?.elements.email.value||account?.email||'')
 case 'editProfile':return editProfile()
@@ -2677,15 +3005,42 @@ case 'pickFile':return $('#attachment').click()
 case 'detach':$('#attachment').value='';return attachmentName()
 case 'chat':dlg.close();abortMic();stopSpeech();spokenDraft=false;voiceTurn=false;chosen=k;break
 }
-save();render()}
-document.addEventListener('click',e=>{let el=e.target.closest('[data-do]');if(el)act(el.dataset.do).catch(err=>toast(err.message))})
+save(true);render()}
+document.addEventListener('click',async e=>{
+ const el=e.target.closest('[data-do]')
+ if(!el||el.matches(':disabled,[aria-busy=true]'))return
+ const wait=setTimeout(()=>{if(el.isConnected)el.setAttribute('aria-busy','true')},180)
+ try{await act(el.dataset.do)}catch(err){toast(err.message)}
+ finally{clearTimeout(wait);el.removeAttribute('aria-busy')}
+})
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='k'){e.preventDefault();searchAll()}if(e.key=='Escape')closeNav()})
 document.addEventListener('input',e=>{if(e.target.id=='local'){let s=e.target.value.trim().toLowerCase();all('.searchable').forEach(x=>x.style.display=x.textContent.toLowerCase().includes(s)?'':'none');if(page==1)all('main details').forEach(x=>{if(s&&!x.hasAttribute('data-before'))x.dataset.before=String(x.open);x.hidden=!!s&&![...x.querySelectorAll('.searchable')].some(row=>row.style.display!=='none');if(s)x.open=!x.hidden;else if(x.hasAttribute('data-before')){x.open=x.dataset.before==='true';delete x.dataset.before}})}})
 document.addEventListener('change',e=>{let t=e.target;if(t.id==='attachment')return attachmentName();if(t.id==='threads'){stopSpeech();abortMic();spokenDraft=false;voiceTurn=false;chosen=t.value||'new';return render()}if(t.id==='weekHistory'){weekChoice=t.value;return render()}
-if(t.id==='weekStarts'){localStorage.setItem(dataKey+'.mondayFirst',String(t.selectedIndex));weekChoice='';return render()}
-if(t.id==='dayPicker'){weekChoice='';customRange=false;historyDay=t.value;rangeEnd=day();period=7;return render()}if(t.id=='sorter')sort=t.value;else if(t.id=='subject')cat=t.value;else if(t.dataset.proj!=null){if(t.dataset.proj==0)cat=t.value;else if(t.dataset.proj==1)view=t.value;else sort=t.value}else return;render()})
-document.addEventListener('submit',e=>{e.preventDefault();if(!['quick','ask','resource'].includes(e.target.id))return;if(e.target.id=='ask')return ask($('#question').value);let x=Object.fromEntries(new FormData(e.target));if(!x.title.trim())return toast('Enter a title.');if(e.target.id=='quick')D.tasks.unshift({id:uid(),...x,duration:+x.duration,history:[{date:today,value:0}],tag:'Study',time:x.time||'09:00',status:'Pending'});else if(e.target.id=='resource')D.resources.unshift({id:uid(),date:today,tags:'',...x});cat='';filter='All';D.saved=false;chosen='';save();render()})
+if(t.id==='weekStarts'){localStorage.setItem(dataKey+'.mondayFirst',String(t.selectedIndex));weekChoice='';week=weekStart(day());return render()}
+if(t.id==='dayPicker'){weekChoice='';customRange=false;historyDay=t.value===today?'':t.value;rangeEnd=today;period=7;return render()}if(t.id=='sorter')sort=t.value;else if(t.id=='subject')cat=t.value;else if(t.dataset.proj!=null){if(t.dataset.proj==0)cat=t.value;else if(t.dataset.proj==1)view=t.value;else sort=t.value}else return;render()})
+document.addEventListener('submit',e=>{e.preventDefault();if(!['quick','ask','resource'].includes(e.target.id))return;if(e.target.id=='ask')return ask($('#question').value);let x=Object.fromEntries(new FormData(e.target));if(!x.title.trim())return toast('Enter a title.');if(e.target.id=='quick')D.tasks.unshift({id:uid(),...x,duration:+x.duration,history:[{date:today,value:0}],tag:'Study',time:x.time||'09:00',status:'Pending'});else if(e.target.id=='resource')D.resources.unshift({id:uid(),date:today,tags:'',...x});cat='';filter='All';D.saved=false;chosen='';save(true);render()})
 // Location stays in memory. Only rounded coordinates go to the forecast service.
+function currentScene(){
+ const {place,reading}=weatherState
+ const offset=reading?.offset??(!place||/Jaunpur|Azamgarh|Varanasi|Lucknow|Prayagraj|India/i.test(place.name)?19800:undefined)
+ return Landscapes.choose(new Date(),page,reading,offset)
+}
+function updateScene(){
+ const banner=$('main .top')
+ if(!banner)return
+ const scene=currentScene()
+ const hello=$('#salutation')
+ if(hello)hello.textContent=Landscapes.greeting(scene.phase)
+ if(banner.dataset.scene===scene.key)return
+ banner.dataset.scene=scene.key
+ banner.dataset.period=scene.phase
+ banner.dataset.condition=scene.kind
+ banner.style.setProperty('--picture','url("art/scenes/'+scene.file+'.webp")')
+ banner.style.setProperty('--position',scene.position+'%')
+ banner.style.setProperty('--reverse',scene.mirror?'-1':'1')
+}
+setInterval(()=>{if(!document.hidden)updateScene()},30000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateScene()})
 const weatherState={place:null,reading:null,busy:false,error:'',seq:0,results:[]}
 function weatherIcon(code,daytime){
  if(code===0)return daytime?'Sun':'Moon'
@@ -2703,16 +3058,25 @@ function weatherText(code){
  if(code>=71&&code<=77||code===85||code===86)return 'Snow'
  return code<60?'Drizzle':'Rain'
 }
+function weatherLabel(r){
+ const kind=currentScene().kind
+ return kind==='smog'?'Hazy':kind==='fog'?'Fog':weatherText(r.weather_code)
+}
+function weatherGlyph(r){
+ const kind=currentScene().kind
+ return kind==='smog'?'Haze':kind==='fog'?'CloudFog':weatherIcon(r.weather_code,r.is_day)
+}
 function weatherInner(){
  let {place,reading:r,busy,error}=weatherState
  let stale=r&&(Date.now()-r.at>1200000||error)
- const temp=r?Math.round(r.temperature_2m)+'°C':busy?'Updating…':error?'Retry':'Weather'
- const placeName=place?.name||'Set location'
- const symbol=icon(r?weatherIcon(r.weather_code,r.is_day):busy?'LoaderCircle':'CloudSun')
- const age=stale?' · Last '+new Date(r.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''
- const head='<span class="wxHead '+(r&&!r.is_day?'night':'')+'">'+symbol+'<b>'+temp+'</b><span>'+esc(placeName+age)+'</span></span>'
+ const temp=r?Math.round(r.temperature_2m)+'°C'+(stale?'*':''):busy?'…':'—'
+ const placeName=place?.name?.split(',')[0]||'Jaunpur'
+ const symbol=icon(r?weatherGlyph(r):busy?'LoaderCircle':'CloudSun').replace('<svg ',!r&&busy?'<svg class="wxLoading" ':'<svg ')
+
+ const head='<span class="wxHead '+(r&&!r.is_day?'night':'')+'">'+symbol+'<b>'+temp+'</b><span>'+esc(placeName)+'</span></span>'
  if(!r)return head
- return head+'<span class="wxStats"><span>Feels like <strong>'+Math.round(r.apparent_temperature)+'°C</strong></span><span>Humidity <strong>'+Math.round(r.relative_humidity_2m)+'%</strong></span><span>Wind <strong>'+Math.round(r.wind_speed_10m)+' km/h</strong></span></span>'
+ const summary=weatherLabel(r)
+ return head+'<span class="wxStats"><span>'+esc(summary)+'</span><span>Feels like <strong>'+Math.round(r.apparent_temperature)+'°C</strong></span><span>Humidity <strong>'+Math.round(r.relative_humidity_2m)+'%</strong></span></span>'
 }
 async function placeLabel(latitude,longitude){
  const pin='GPS · '+latitude.toFixed(3)+'°, '+longitude.toFixed(3)+'°'
@@ -2753,16 +3117,16 @@ function nearVillage(p){
  try{let v=JSON.parse(localStorage.getItem(dataKey+'.village'))
  return v&&Math.hypot(p.latitude-v.latitude,(p.longitude-v.longitude)*Math.cos(p.latitude*Math.PI/180))*111<1.5?v.name:''}catch{return ''}
 }
-function paintWeather(){if($('#sky'))$('#sky').innerHTML=sky()
+function paintWeather(){updateScene();if($('#sky'))$('#sky').innerHTML=sky()
  let el=$('.weather');if(el)el.innerHTML=weatherInner()
  if(!dlg.open||!$('#weatherInfo'))return
  let {place,reading:r,busy,error,results}=weatherState
- $('#weatherInfo').innerHTML=(busy?'<p role="status">Getting the latest weather…</p>':'')+(error?'<p role="alert" class="danger">'+esc(error)+'</p>':'')+(place?.gps&&!r?'<b>'+esc(place.name)+' · GPS ±'+place.accuracy+' m</b>':'')+(r?`<div class="weatherData"><div class="flex">${icon(weatherIcon(r.weather_code,r.is_day))}<strong>${Math.round(r.temperature_2m)}°C</strong><div>${esc(place.name)}<br>${weatherText(r.weather_code)}</div></div><div class="flex between wrap"><span>Feels like ${Math.round(r.apparent_temperature)}°C</span><span>Humidity ${r.relative_humidity_2m}%</span><span>Wind ${r.wind_speed_10m} km/h</span></div><small>${place.gps?(place.accuracy>1000?'Approximate location · ':'')+'GPS ±'+place.accuracy+' m · ':''}${place.latitude}°, ${place.longitude}°</small><small>${error?'Last successful update':'Updated'} · ${new Date(r.at).toLocaleString()}</small></div>`:'')
+ $('#weatherInfo').innerHTML=(busy?'<p role="status">Getting the latest weather…</p>':'')+(error?'<p role="alert" class="danger">'+esc(error)+'</p>':'')+(place?.gps&&!r?'<b>'+esc(place.name)+' · GPS ±'+place.accuracy+' m</b>':'')+(r?`<div class="weatherData"><div class="flex">${icon(weatherGlyph(r))}<strong>${Math.round(r.temperature_2m)}°C</strong><div>${esc(place.name)}<br>${weatherLabel(r)} · ${r.provider||'Open-Meteo'} · ${new Date(r.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div></div><div class="flex between wrap"><span>Feels like ${Math.round(r.apparent_temperature)}°C</span><span>Humidity ${r.relative_humidity_2m}%</span><span>Wind ${r.wind_speed_10m} km/h</span></div><small>${place.gps?(place.accuracy>1000?'Approximate location · ':'')+'GPS ±'+place.accuracy+' m · ':''}${place.latitude}°, ${place.longitude}°</small><small>${error?'Last successful update':'Updated'} · ${new Date(r.at).toLocaleString()}</small></div>`:'')
  $('#cityMatches').innerHTML=results.map((x,i)=>B(x.name,'city:'+i,'item','MapPin')).join('')
  all('#weatherForm button, [data-do="gpsNow"], [data-do="refreshWeather"]').forEach(x=>x.disabled=busy)
 }
 function weatherDialog(){
- modal('Local weather',`<div class="col"><div id="weatherInfo" aria-live="polite"></div><div class="flex">${B('Use current location','gpsNow','primary grow','LocateFixed')}${weatherState.reading||localStorage.getItem(dataKey+'.location')?B('Refresh','refreshWeather','','RefreshCw'):''}</div><form id="weatherForm" class="flex"><input id="cityName" aria-label="Village or city" required minlength="2" maxlength="80" placeholder="Village, district or city"><button>Search</button></form><div id="cityMatches" class="list"></div><small>For village forecasts, search by village and district if GPS is approximate. Open-Meteo provides a regional grid estimate. Current coordinates go to Photon (© OpenStreetMap contributors) and BigDataCloud for the place name. Open-Meteo receives rounded coordinates. Automatic updates run about every 5 minutes for GPS or 15 minutes for a saved city while visible.</small><a href="https://open-meteo.com/" rel="noopener" target="_blank" class="plain cyan">Weather by Open-Meteo ↗</a></div>`)
+ modal('Local weather',`<div class="col"><div id="weatherInfo" aria-live="polite"></div><div class="flex">${B('Use current location','gpsNow','primary grow','LocateFixed')}${weatherState.reading||localStorage.getItem(dataKey+'.location')?B('Refresh','refreshWeather','','RefreshCw'):''}</div><form id="weatherForm" class="flex"><input id="cityName" aria-label="Village or city" required minlength="2" maxlength="80" placeholder="Village, district or city"><button>Search</button></form><div id="cityMatches" class="list"></div><small><details><summary>Weather sources</summary>Open-Meteo estimates weather and haze from rounded coordinates. Fallback forecasts use wttr.in. GPS place names use Photon (© OpenStreetMap contributors) and BigDataCloud. Updates run every 5–15 minutes while visible.</details></small><a href="https://open-meteo.com/" rel="noopener" target="_blank" class="plain cyan">Open-Meteo</a> <a href="https://wttr.in" target="_blank" rel="noopener">wttr.in</a></div>`)
  $('#weatherForm').onsubmit=e=>{e.preventDefault();e.stopPropagation();requestWeather('search',$('#cityName').value.trim())};if(weatherState.place?.gps){
  $('#weatherForm').insertAdjacentHTML('beforebegin','<div class="flex"><input id="villageName" maxlength="75" placeholder="Your village name" aria-label="Your village name">'+B('Save village','village')+'</div><small>This label applies within 1.5 km of this GPS point. Saving keeps the rounded coordinates in this browser. Clear the name and save to reset.</small>')
  $('#villageName').value=nearVillage(weatherState.place)
@@ -2798,7 +3162,9 @@ async function requestWeather(mode,value){
  try{
  if(mode==='search'){
  let matches=[]
- try{
+ const local=[['Jaunpur',25.7464,82.6837],['Azamgarh',26.0737,83.1859],['Varanasi',25.3176,82.9739],['Lucknow',26.8467,80.9462],['Prayagraj',25.4358,81.8463]]
+ for(const [name,latitude,longitude] of local)if(value.toLowerCase().split(',')[0].trim()===name.toLowerCase())matches.push({name:name+', Uttar Pradesh, India',latitude,longitude})
+ if(!matches.length)try{
  let data=await weatherJSON('https://photon.komoot.io/api/?limit=12&lang=en&q='+encodeURIComponent(value))
  for(let f of data.features){
  let a=f.properties,[longitude,latitude]=f.geometry.coordinates
@@ -2824,8 +3190,20 @@ async function requestWeather(mode,value){
  }
  if(!p||seq!==w.seq)return
  let latitude=+p.latitude.toFixed(3),longitude=+p.longitude.toFixed(3)
- const url='https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude,longitude,current:'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m',daily:'sunrise,sunset',timezone:'auto'})
- const forecast=weatherJSON(url).catch(()=>null)
+ if(!p.gps){
+  if(w.place?.latitude!==latitude||w.place?.longitude!==longitude)w.reading=null
+  w.place={...p,latitude,longitude};paintWeather()
+  localStorage.setItem(dataKey+'.location',JSON.stringify(w.place))
+ }
+ const url='https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({latitude,longitude,current:'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,visibility',daily:'sunrise,sunset',timezone:'auto'})
+ const forecast=weatherJSON(url).catch(()=>weatherJSON(url.replace('%2Cvisibility',''))).catch(async()=>{
+  try {
+   const result=await weatherJSON('https://wttr.in/'+latitude+','+longitude+'?format=j1')
+   const v=result.current_condition[0]
+   const code=+v.weatherCode
+   return {current:{temperature_2m:+v.temp_C,relative_humidity_2m:+v.humidity,apparent_temperature:+v.FeelsLikeC,wind_speed_10m:+v.windspeedKmph,is_day:+['morning','afternoon'].includes(currentScene().phase),visibility:Number(v.visibility)*1000,weather_code:Landscapes.fallbackCode(code),haze:/haze|smog|dust/i.test(v.weatherDesc?.[0]?.value||''),provider:'wttr.in'}}
+  }catch{return null}
+ })
  if(p.gps){
   const {primary:name,names}=await placeLabel(p.latitude,p.longitude)
   if(seq!==w.seq)return
@@ -2839,7 +3217,17 @@ async function requestWeather(mode,value){
  if(!data)throw Error('forecast')
  let r=data.current
  if(!r||!['temperature_2m','relative_humidity_2m','apparent_temperature','weather_code','wind_speed_10m','is_day'].every(k=>Number.isFinite(r[k])))throw Error('forecast')
- w.place={...p,latitude,longitude};w.reading={...r,offset:data.utc_offset_seconds||0,rise:data.daily?.sunrise?.[0]?.slice(11,16),set:data.daily?.sunset?.[0]?.slice(11,16),at:Date.now()}
+ w.place={...p,latitude,longitude};w.reading={...r,offset:data.utc_offset_seconds??(/Jaunpur|Azamgarh|Varanasi|Lucknow|Prayagraj|India/i.test(p.name)?19800:-new Date().getTimezoneOffset()*60),rise:data.daily?.sunrise?.[0]?.slice(11,16),set:data.daily?.sunset?.[0]?.slice(11,16),at:Date.now()}
+ // Only ask for particulate estimates when a dry, low-visibility reading may be haze.
+ if(Landscapes.needsParticles(r)){
+  const point=w.reading
+  const quality='https://air-quality-api.open-meteo.com/v1/air-quality?'+new URLSearchParams({latitude,longitude,current:'pm2_5,dust'})
+  weatherJSON(quality).then(({current})=>{
+   if(seq!==w.seq||w.reading!==point||!current)return
+   point.particles=current.pm2_5;point.dust=current.dust
+   paintWeather()
+  }).catch(()=>{})
+ }
  localStorage.setItem(dataKey+'.location',p.gps?'gps':JSON.stringify(w.place));try{sessionStorage.setItem(dataKey+'.lastWeather',JSON.stringify({name:w.place.name,reading:w.reading,gps:!!p.gps}))}catch{}
  if(dlg.open&&$('#weatherInfo'))weatherDialog()
  }catch(e){if(seq!==w.seq)return
@@ -2852,20 +3240,27 @@ async function autoWeather(){
  let key=dataKey,pref=localStorage.getItem(dataKey+'.location'),mode
  try{mode=(await navigator.permissions.query({name:'geolocation'})).state}catch{}
  if(key!==dataKey||weatherState.busy||document.hidden)return
+ if(!pref||pref==='gps'&&mode!=='granted'){
+  pref=JSON.stringify({name:'Jaunpur, Uttar Pradesh, India',latitude:25.7464,longitude:82.6837})
+  localStorage.setItem(key+'.location',pref);localStorage.setItem(key+'.manualCity','1')
+ }
  if(!weatherState.reading&&pref&&pref!=='gps'&&localStorage.getItem(key+'.manualCity'))try{
  let last=JSON.parse(sessionStorage.getItem(key+'.lastWeather'))
  if(last&&!last.gps&&last.name===JSON.parse(pref).name&&Date.now()-last.reading.at<21600000){weatherState.reading=last.reading;weatherState.place=JSON.parse(pref);paintWeather()}
  }catch{}
  if(weatherState.reading&&Date.now()-weatherState.reading.at<(weatherState.place?.gps?300000:900000)&&!weatherState.error&&(mode!=='granted'||weatherState.place?.gps||localStorage.getItem(key+'.manualCity')))return
- if(mode==='granted'&&(!pref||pref==='gps'||!localStorage.getItem(dataKey+'.manualCity')))return requestWeather('gps')
+ if(mode==='granted'&&pref==='gps')return requestWeather('gps')
  if(pref==='gps'&&mode!=='denied')return requestWeather('gps')
- if(pref&&pref!=='gps'&&localStorage.getItem(key+'.manualCity')){try{return requestWeather('city',JSON.parse(pref))}catch{}}
+ if(pref&&pref!=='gps'){
+  try{const p=JSON.parse(pref);if(Number.isFinite(p.latitude)&&Number.isFinite(p.longitude))return requestWeather('city',p)}catch{}
+  localStorage.removeItem(key+'.location');return autoWeather()
+ }
  if(mode==='denied'){weatherState.error='Location permission is off. Allow location in your browser or search for a city.';paintWeather()}
 }
 
 function resetWeather(){Object.assign(weatherState,{seq:weatherState.seq+1,results:[],reading:null,error:'',place:null,busy:false});autoWeather()}
 setInterval(autoWeather,60000)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){autoWeather();updateDay();tick();scheduleTick()}else if(D.timer?.start){pulse();save(true)}})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){autoWeather();updateDay();tick();scheduleTick()}else if(D.timer?.start&&ownsClock(D.timer)){pulse();save(true)}})
 
 const studyHubFirebaseConfig = {
   apiKey: "AIzaSyDfm1l5ZKLRB9T03IaEnc479VjW9DBVDjI",
@@ -2922,7 +3317,7 @@ function switchUser(user){
  abortMic();stopSpeech();voiceTurn=false;spokenDraft=false
  if(dlg.open)dlg.close()
  dlg.replaceChildren()
- if(D.timer?.start){pulse();D.timer.start=0;save(true)}
+ if(D.timer?.start&&ownsClock(D.timer)){pulse();D.timer.start=0;save(true)}
  if(account&&account.uid!==user?.uid)inbox.stopPush()
  if(db){db.close();db=null}
  if(pdfSrc){URL.revokeObjectURL(pdfSrc);pdfSrc=null}
@@ -2930,7 +3325,9 @@ function switchUser(user){
  photo=localStorage.getItem(dataKey+'.avatar')||'';profileWarning=''
  D=loadWorkspace()
  if(user)D.name=user.displayName||user.email?.split('@')[0].slice(0,15)||'Student'
- startSync(user);period=7;rangeEnd=today;save();go(inChat?9:0);resetWeather()
+ navigation.reset();page=0;menuY=0
+ appearance.light=true;appearance.design='neo'
+ startSync(user);period=7;rangeEnd=today;save();go(inChat?9:0);askTimer();resetWeather()
  if(draft&&$('#question')){$('#question').value=draft;sizeMessage()}
  if(user&&hadFile)statusVoice('Signed in. Attach the file again before sending.')
  else if(draft)statusVoice('Signed in. Review your question and press Send.')
@@ -2973,14 +3370,14 @@ function profileMenu(){
 }
 function authPage(mode,email=''){
  let signup=mode=='signup',reset=mode=='reset',heading=signup?'Create account':reset?'Reset password':'Welcome back'
- modal(heading,`<form id="authForm" class="col"><img class="loginLogo" src="art/study.webp" alt="StudyHub"><p class="center small">${reset?'Request a password reset link by email.':signup?'Create one account for Dashboard and AI Assistant.':'One StudyHub login for Dashboard and AI Assistant.'}</p>
+ modal(heading,`<form id="authForm" class="col"><img class="loginLogo" src="art/study.webp" alt="StudyHub"><p class="small">${reset?'Request a password reset link by email.':signup?'Create one account for Dashboard and AI Assistant.':'One StudyHub login for Dashboard and AI Assistant.'}</p>
  ${signup?field('name','Display name','','text','minlength="2" maxlength="15" required autocomplete="nickname" placeholder="2–15 characters"'):''}
  ${field('email','Email address',email,'email','autocomplete="email" required placeholder="you@example.com"')}
  ${reset?'':`<div class="pass">${field('password','Password','','password','required autocomplete="'+(signup?'new-password':'current-password')+'" '+(signup?'minlength="8" placeholder="At least 8 characters"':'placeholder="Your password"'))}<button type="button" aria-label="Show password" class="plain" id="eye">${icon('Eye')}</button></div>`}
  ${mode=='login'?B('Forgot password?','auth:reset','plain cyan end'):''}
  <small role="status" id="authStatus"></small><button class="primary">${reset?'Send reset link':signup?'Create account':'Log in'}</button>
  ${B(mode=='login'?'New here? Sign up':'Back to login',mode=='login'?'auth:signup':'auth:login','plain cyan')}
- <small class="center">StudyHub · Firebase Authentication</small></form>`)
+ </form>`)
  let form=$('#authForm'),status=$('#authStatus'),eye=$('#eye')
  if(eye)eye.onclick=()=>{let p=form.elements.password,show=p.type=='password';p.type=show?'text':'password';eye.innerHTML=icon(show?'EyeOff':'Eye');eye.setAttribute('aria-label',show?'Hide password':'Show password')}
  form.onsubmit=async e=>{
@@ -3060,7 +3457,7 @@ function createInbox(){
   if(scope!==key())return
   try{localStorage.setItem(scope,JSON.stringify(state))}catch{toast('Browser storage full. Could not save reminders.')}
  }
- const feed=()=>window.studyHubFeed
+ const feed=()=>window.studyHubFeed?.user?.()===account?.uid?window.studyHubFeed:null
  const combined=()=>[...items,...(feed()?.rows()||[])].sort((a,b)=>b.time-a.time)
  const unread=()=>combined().filter(x=>!x.read).length
  window.addEventListener('studyhub-inbox',()=>{if(items){badge();draw()}})
@@ -3078,7 +3475,7 @@ function createInbox(){
  }
  const at=(d,h)=>+new Date(d+'T'+h+':00')
  function scan(event){
-  if(scope!==key()){read();tab=0;error='';lastPlan=''}
+  if(scope!==key()){read();tab=0;error='';lastPlan='';soon=[];schedule=[]}
   const now=Date.now(),date=day(),added=[],valid=new Set()
   soon=[];schedule=[]
   if(!D.alerts){badge();if(paired())stopPush();return}
@@ -3297,7 +3694,7 @@ function createInbox(){
 
 const inbox=createInbox()
 photo=localStorage.getItem(dataKey+'.avatar')||''
-save(true);render()
+save(true);render();askTimer()
 autoWeather()
 initAuth().catch(()=>{profileWarning='Firebase unavailable. Check your connection and retry sign-in.'})
 })();

@@ -1,0 +1,121 @@
+/* The shell never scrolls. Each list and the main page have independent offsets. */
+body[data-page]>aside,body[data-page]:not(.focused)>aside.open{
+ overflow:hidden;min-height:0;gap:.65rem
+}
+body[data-page] .menuScroll{
+ display:flex;flex-direction:column;flex:1 1 auto;min-height:0;gap:.24rem;
+ overflow:hidden auto;overscroll-behavior-y:contain;overflow-anchor:none;
+ scroll-padding-block:.25rem;padding:.12rem;touch-action:pan-y
+}
+body[data-page] .menuScroll .nav{width:100%;flex:none;justify-content:flex-start}
+body[data-page]>aside img.cardart{
+ display:block;position:relative;flex:0 0 auto;align-self:center;
+ width:min(96%,24dvh);height:auto;margin:0 auto .1rem;object-fit:contain
+}
+body[data-page] main .tri .scrollItems{
+ overflow-anchor:none;scroll-behavior:auto
+}
+body[data-page] .backNav{
+ display:none;align-items:center;justify-content:center;color:var(--a);
+ gap:.36rem;padding:.35rem .58rem;min-height:2.72rem;flex:none;
+ border:1px solid transparent;font-size:.95rem;font-weight:650
+}
+body[data-page] .backNav:hover{border-color:var(--line);background:var(--tint)}
+body[data-page] .backNav svg{height:1.36rem;width:1.36rem}
+body[data-page]:not(.focused)>header{height:auto;min-height:3.95rem;padding-block:.47rem;align-items:center;gap:.72rem}
+body[data-page] header .search{
+ padding:0 .78rem;height:2.32rem;min-height:0;max-height:2.45rem;
+ align-self:center;align-items:center;gap:.54rem
+}
+body[data-page] header .search #search{
+ min-height:0;height:100%;line-height:1.3;flex:1;min-width:0;border:0;
+ padding:0 .18rem;box-shadow:none;outline:none;background:none
+}
+body[data-page] header .search svg{width:1.18rem;height:1.18rem}
+body[data-page] header .search:focus-within{outline:2px solid var(--a);outline-offset:1px}
+body[data-page] header .search kbd{line-height:1.23;padding:.14rem .32rem}
+body[data-page] main .home .kpis>.panel[role=button]{cursor:pointer}
+body[data-page] main .home .kpis .goalCard .ring b{font-size:1.2rem;white-space:nowrap}
+body[data-page] main .home .kpis .goalCard .ring small{font-size:.82rem}
+body[data-page] main .home .kpis .goalCard #studyTime{white-space:nowrap}
+body[data-page] main .home .kpis .sessionCard{cursor:pointer;container-type:inline-size}
+body[data-page] main .home .kpis .openTimer{
+ padding:0;border:0;min-height:0;justify-content:flex-start;font-size:inherit;
+ box-shadow:none;background:transparent;color:var(--text)
+}
+body[data-page] main .sessionCard .startFocus{
+ width:100%;max-width:13rem;min-height:2.55rem;justify-content:center;
+ font-weight:650;font-size:.96rem;letter-spacing:0;gap:.48rem;padding:.46rem .52rem
+}
+body[data-page] main .sessionCard .startFocus svg{width:1.1rem;height:1.1rem}
+body[data-page] main .sessionCard .timerReadout{display:flex;align-items:center;justify-content:space-between;gap:.2rem}
+body[data-page] main .home .kpis .sessionCard .timerReadout strong{
+ font-variant-numeric:tabular-nums;white-space:nowrap;font-size:clamp(1.08rem,15.5cqi,1.68rem)
+}
+body[data-page] main .sessionCard .controlFocus{
+ padding:.33rem;flex:none;min-height:2.48rem;min-width:2.48rem;justify-content:center;color:var(--a)
+}
+body[data-page] main .sessionCard .controlFocus svg{width:1.14rem;height:1.14rem}
+@container (max-width:113px){
+ body[data-page] main .sessionCard .startFocus{padding-inline:.18rem;font-size:.86rem;gap:.24rem}
+ body[data-page] main .sessionCard .timerReadout{flex-wrap:wrap}
+}
+@media(max-width:950px){
+ body[data-page]:has(#studio.widePad) header .backNav{visibility:hidden}
+ body[data-page] main .sessionCard .startFocus{min-height:42px}
+}
+body[data-page] main .track[aria-valuenow]:not([aria-valuenow="0"])>:first-child{min-width:2px}
+body[data-page] main .track[aria-valuenow="0"]>:first-child{min-width:0}
+body[data-page] main .home .chartCaption{gap:.4rem;flex-wrap:wrap;min-height:1.4rem}
+body[data-page] main .chartCaption #liveChart{font-variant-numeric:tabular-nums;color:var(--g);font-weight:650}
+body[data-page] main .home .plot .withDraft .bar9{background:var(--progress)}
+body[data-page] main .home .plot .withDraft>span{color:var(--a);font-weight:bold}
+body[data-page] main .plot .point{cursor:help;touch-action:manipulation}
+body[data-page] main .home .footer :is(#monthTime,#monthAverage,#monthProgress){font-variant-numeric:tabular-nums}
+body[data-page] #todayLive>.flex{flex-wrap:wrap;gap:.38rem}
+@media(max-width:1160px){
+ body[data-page] main .home .kpis .goalCard #studyTime{font-size:1.38rem}
+}
+@media(max-width:950px){
+ body[data-page]:not(.focused)>aside.open{
+  height:min(61rem,calc(100dvh - var(--menuTop) - max(.65rem,env(safe-area-inset-bottom))));
+  max-height:calc(100dvh - var(--menuTop) - max(.65rem,env(safe-area-inset-bottom)));
+  width:min(82vw,19rem);gap:.65rem
+ }
+ body[data-page]:not(.focused)>aside.open img.cardart{display:block;width:min(74%,20dvh)}
+ body[data-page]:not(.focused)>header{min-height:3.7rem;padding:.4rem .52rem;gap:.48rem .75rem}
+ body[data-page] header .search{height:2.48rem;max-height:none}
+ body[data-page] header .search #search{font-size:1rem}
+ body[data-page] header .search kbd{display:none}
+ body[data-page] header .backNav{display:inline-flex;padding:.4rem;min-height:42px;min-width:42px}
+ body[data-page] header .backNav span{display:none}
+ body[data-page].focused .top .backNav,body[data-page] #studio.widePad .backNav{display:inline-flex;margin-inline-end:auto}
+}
+@media(max-width:620px){
+ body[data-page]:not(.focused)>header{padding:.4rem .62rem .56rem;gap:.4rem .7rem}
+ body[data-page] header .search{height:2.5rem;max-width:100%}
+ body[data-page] header .backNav{margin-right:auto}
+ body[data-page] header:has(.backNav) .ai{margin-left:0}
+ body[data-page] main .home .chartCaption small{font-size:.83rem}
+}
+@media(max-width:380px){
+ body[data-page]:not(.focused)>header{gap:.36rem .3rem}
+ body[data-page] header:has(.backNav) button:not(.brand){padding-inline:.27rem;min-width:36px}
+ body[data-page] main .home .kpis .goalCard .ring b{font-size:1.1rem}
+ body[data-page] main .home .chartCaption{column-gap:.25rem}
+}
+@media(max-height:400px){
+ body[data-page]:not(.focused)>aside.open img.cardart{width:min(76%,14dvh)}
+}
+
+body[data-page] main .home .upcomingList{max-height:10.6rem;overflow:auto;overscroll-behavior:contain}
+body[data-page] main .home .upcomingList .compact{width:100%}
+body[data-page] main .home .latestActivity{display:flex;min-width:0;gap:.6rem}
+body[data-page] main .home .latestActivity span{flex:1;min-width:0;white-space:nowrap}
+body[data-page] main .home .latestActivity svg{flex:none}
+body[data-page] main .home .subjectOverview .ring b{font-size:1.48rem;white-space:nowrap}
+body[data-page] main .home .subjectStat .grow{overflow-wrap:anywhere;min-width:0}
+body[data-page] main .home .subjectStat .track+small{color:var(--a);margin-top:.22rem;display:block}
+@media(max-width:520px){
+ body[data-page] main .home .subjectOverview .ring b{font-size:1.16rem}
+}
