@@ -1,12 +1,12 @@
 StudyHub Pro v35  |  30 December 2026
 
-Update
-Export a full backup first on each device that has unique records. Use the
-same site address and account. For GitHub Pages, copy the contents of dist/
-to the directory that currently serves index.html. Include all scripts, CSS,
-images, PDF.js and vendor assets. Keep existing server and Firebase settings.
-Use HTTPS or localhost. Opening index.html directly can block module loading.
-
+GitHub Pages update
+Extract the ZIP. Copy the extracted contents into your GitHub Desktop
+repository. Keep the top-level index.html next to dist/ and tests/.
+The top-level file redirects to dist/. Keep dist/index.html in place.
+Commit and push to the published branch. Both URLs use the same app.
+Use HTTPS or localhost to run the app.
+ 
 Study history
 Weeks run Monday through Sunday. Select History for older weeks and use the
 date under the greeting for individual days. A bar fills at the daily goal.
