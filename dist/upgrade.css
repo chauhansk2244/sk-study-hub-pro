@@ -228,3 +228,22 @@ body[data-page="12"].focused{background-color:#101e38!important;background-image
 }
 #studio .sheetArea{position:relative}
 #studio .sheetArea #inkEditor{display:block;position:absolute;z-index:2;box-sizing:border-box;min-width:0;min-height:0;max-width:none;max-height:none;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;resize:none;scrollbar-width:none;outline:0;border:0!important;border-radius:0;padding:0!important;margin:0;background:transparent!important;box-shadow:none!important;font-family:sans-serif;font-weight:400;letter-spacing:normal;caret-color:currentColor;text-align:left;touch-action:auto}
+
+/* Desktop only. Keep the tablet and phone controls unchanged. */
+@media (min-width:1051px) and (pointer:fine) {
+ body[data-page] main .top.welcome .weather{background:color-mix(in srgb,var(--card) 20%,transparent)!important}
+ #studio.widePad .padHead{min-height:0;flex-wrap:nowrap;gap:.6rem}
+ #studio.widePad .padHead #inkTitle{display:none!important}
+ #studio.widePad .padHead button span{display:inline!important;font-size:.9rem}
+ #studio.widePad .padHead [data-do="pad:full"]{margin-right:auto}
+ #studio.widePad .padHead [data-do="pad:lock"]{margin-left:0}
+ #studio.widePad .padHead [data-do="pad:save"]{margin-left:auto}
+ #studio.widePad .padTools{position:static;transform:none;order:-1;align-self:center;max-width:100%;width:fit-content;flex-wrap:wrap;justify-content:center;gap:.45rem;padding:.25rem .75rem}
+ #studio.widePad .padTools .pens button span{display:inline;font-size:.78rem}
+ #studio.widePad .padFoot{order:1;flex:none;justify-content:space-between}
+ #studio.widePad .padFoot :is([data-do="pad:add"],[data-do="pad:zoom"]) span{display:inline}
+ #studio.widePad .padFoot #inkState{flex-grow:1}
+ .focused #timerPage #sceneControl #sceneButton{max-width:24rem;display:flex;align-items:center}
+ .focused #timerPage #sceneButton span::before{content:"Background · ";font-weight:600}
+ .focused #timerPage #sceneControl{top:1.1rem;left:1.1rem}
+}
