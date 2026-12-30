@@ -380,6 +380,7 @@ const navigation=(()=>{
 function go(n,restore=null){
  n=Number(n)
  if(!Number.isInteger(n)||!names[n])return
+ if(page===14)$('#inkEditor')?.blur()
  if(!restore)navigation.push(n)
  if(page===9){stopSpeech();abortMic();spokenDraft=false;voiceTurn=false}
  document.body.classList.remove('compactNav')
@@ -441,6 +442,7 @@ function restoreSubjects(row,position){
  return true
 }
 function render({revealSubject=false}={}){
+ if(page===14)$('#inkEditor')?.blur()
  if($('.menuScroll')?.clientHeight)menuY=$('.menuScroll').scrollTop
  progressView=null
  if(micSession)abortMic()
@@ -480,7 +482,7 @@ if(keep){
 }else if(syllabusY!==null)$('main').scrollTop=syllabusY
 pinNav();updateScene();if(page===14)mountPad()
 if(page===6||page===7)loadCovers();else coverObserver?.disconnect()
-if(page===12)applyBackdrop()
+if(page===12)mountScenes()
 tick();scheduleTick()
 }
 function goalPercent(minutes,target){
@@ -1356,7 +1358,7 @@ pad??=blankPad()
 let controls=['Pen','Highlighter','Eraser','Line','Rectangle','Circle','Text']
 const toolButton=(label,cmd,ico,cl='')=>B(label,'pad:'+cmd,cl,ico).replace('>'+label+'</button>','><span>'+label+'</span></button>').replace('<button','<button title="'+label+'"')
 const ic=['PenTool','Highlighter','Eraser','Minus','Square','Circle','Type']
-return `<div id="studio"><div class="flex padHead"><strong>Writing Pad</strong><input id="inkTitle" class="grow" maxlength="140" placeholder="Untitled note" value="${esc(pad.name)}">${toolButton('New','new','Plus')+toolButton('Save to Notes','save','Check','primary')+toolButton('Download','download','Download')+toolButton('Fullscreen','full','Maximize')}</div>
+return `<div id="studio"><div class="flex padHead"><strong>Writing Pad</strong><input id="inkTitle" class="grow" maxlength="140" placeholder="Untitled note" value="${esc(pad.name)}">${toolButton('New','new','Plus')+toolButton('Save to Notes','save','Check','primary')+toolButton('Download','download','Download')+toolButton('Hide tools','tools','EyeOff')+toolButton('Lock page','lock','LockOpen')+toolButton('Fullscreen','full','Maximize')}</div>
 <div class="padTools flex"><div class="pens flex">${controls.map((t,i)=>toolButton(t,t,ic[i],t===ink?'active':'')).join('')}${toolButton('Undo','undo','Undo2')+toolButton('Redo','redo','Redo2')}</div>
 <div class="paints flex">${['#101933','#245fff','#e33442','#139753','#842bd5'].map(c=>'<button class="swatch" type="button" aria-label="Ink '+c+'" style="--ink:'+c+'" data-color="'+c+'"></button>').join('')}
 <input aria-label="Custom ink colour" type="color" id="inkColor" value="${inkColor}"><select aria-label="Pen width" id="inkWidth">${Array.from({length:24},(_,i)=>'<option value="'+(i+1)+'" '+(inkWidth===i+1?'selected':'')+'>'+(i+1)+' px</option>').join('')}</select>
@@ -1369,7 +1371,11 @@ function dirty(){pad.dirty=true;if($('#inkState'))$('#inkState').textContent='Un
 function drawLine(c,l,w,h){
 let pts=l.points.map(([x,y])=>[x*w,y*h]),[x,y]=pts[0],[a,b]=pts.at(-1)
 c.save();c.strokeStyle=c.fillStyle=l.color;c.lineWidth=l.width;c.lineJoin=c.lineCap='round';c.beginPath()
-if(l.kind==='Text'){c.font=(20+l.width*2)+'px sans-serif';l.text.split('\n').forEach((s,i)=>c.fillText(s,x,y+i*(26+l.width*2)))}
+if(l.kind==='Text'){
+ const size=l.fontRatio?l.fontRatio*w:20+l.width*2
+ c.font=size+'px sans-serif'
+ l.text.split('\n').forEach((s,i)=>c.fillText(s,x,y+i*(l.fontRatio?size*1.3:26+l.width*2)))
+}
 else if(l.kind==='Circle')c.ellipse((x+a)/2,(y+b)/2,Math.abs(a-x)/2,Math.abs(b-y)/2,0,0,Math.PI*2)
 else if(l.kind==='Rectangle')c.rect(x,y,a-x,b-y)
 else{if(l.kind==='Highlighter'){c.globalAlpha=.32;c.lineWidth+=24}
@@ -1390,11 +1396,69 @@ else if(doc.guide!=='Plain'){c.beginPath();for(let j=50;j<h;j+=50){c.moveTo(0,j)
 if(doc.guide==='Ruled'){c.fillStyle='#ea607a';c.fillRect(Math.round(w*.077),0,2,h)}
 c.fillStyle=doc.paper;c.fillRect(0,0,w,h);c.restore()
 }
+// Use the sheet as the typing surface. Store wrapped lines in page coordinates.
+function typeOnPage(canvas,line,commit){
+ $('#inkEditor')?.blur()
+ const area=canvas.parentElement,box=document.createElement('textarea')
+ box.id='inkEditor';box.rows=1;box.setAttribute('aria-label','Write on page')
+ box.spellcheck=false
+ const w=canvas.width,h=canvas.height,scale=canvas.getBoundingClientRect().width/w
+ const font=Math.max(20+line.width*2,(16+Math.max(0,line.width-4)*.55)/scale)
+ const lineHeight=font*1.3
+ const [rx,ry]=line.points[0]
+ const x=Math.max(0,Math.min(rx*w,w-3*font)),y=Math.max(0,Math.min(ry*h-lineHeight*.5,h-lineHeight))
+ const measure=document.createElement('canvas').getContext('2d')
+ measure.font=font+'px sans-serif'
+ const width=w-x-2
+ function wrap(value){
+  const rows=[]
+  for(const paragraph of value.split('\n')){
+   let row=''
+   for(const word of paragraph.split(/(\s+)/u)){
+    if(row&&measure.measureText(row+word).width>width){rows.push(row);row=''}
+    if(measure.measureText(word).width<=width){row+=word;continue}
+    for(const letter of word){
+     if(row&&measure.measureText(row+letter).width>width){rows.push(row);row=''}
+     row+=letter
+    }
+   }
+   rows.push(row)
+  }
+  return rows
+ }
+ let finished=false
+ function position(){
+  if(finished)return
+  const s=canvas.getBoundingClientRect().width/w
+  Object.assign(box.style,{left:canvas.offsetLeft+x*s+'px',top:canvas.offsetTop+y*s+'px',fontSize:font*s+'px',lineHeight:lineHeight*s+'px',color:line.color,width:width*s+'px',height:Math.ceil(lineHeight*s)+'px'})
+  box.style.height=Math.min((h-y)*s,box.scrollHeight+2)+'px'
+ }
+ const resize=new ResizeObserver(position)
+ function finish(){
+  if(finished)return
+  finished=true;resize.disconnect()
+  const text=box.value
+  box.remove()
+  if(!text.trim())return
+  const lines=wrap(text),top=Math.max(0,Math.min(y,h-lines.length*lineHeight))
+  const size=Math.min(font,h/(1.3*lines.length))
+  commit({...line,points:[[x/w,(top+size)/h]],fontRatio:size/w,text:lines.join('\n')})
+ }
+ box.onblur=finish
+ box.oninput=()=>{position();dirty()}
+ box.onkeydown=e=>{
+  if(e.isComposing)return
+  if(e.key==='Escape'||(e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();e.stopPropagation();finish()}
+ }
+ area.append(box);position();resize.observe(canvas);box.focus({preventScroll:true})
+ box.scrollIntoView({block:'nearest',inline:'nearest'})
+}
 function mountPad(){
 let canvas=$('#sheet'),sheet=pageSheet(),stroke,pointer,frame
+syncPadLock()
 let fingers=null
 canvas.addEventListener('touchstart',e=>{
- if(e.touches.length===2){stroke=null;pointer=null;fingers=e.touches[0]}
+ if(!sheet.locked&&e.touches.length===2){stroke=null;pointer=null;fingers=e.touches[0]}
 },{passive:true})
 canvas.addEventListener('touchmove',e=>{
  if(e.touches.length===2&&fingers){
@@ -1402,6 +1466,7 @@ canvas.addEventListener('touchmove',e=>{
  }
 },{passive:true})
 canvas.addEventListener('touchend',()=>{if(fingers)paintSheet(canvas,sheet);fingers=null},{passive:true})
+canvas.style.cursor=sheet.locked?'default':ink==='Text'?'text':'crosshair'
 canvas.style.width=fitWidth?padScale+'%':'auto'
 canvas.style.maxHeight=fitWidth?'none':'100%'
 all('.swatch').forEach(b=>b.onclick=()=>{inkColor=b.dataset.color;$('#inkColor').value=inkColor;all('.swatch').forEach(v=>v.classList.toggle('selected',b===v))})
@@ -1411,13 +1476,12 @@ $('#inkColor').oninput=e=>inkColor=e.target.value
 $('#inkWidth').oninput=e=>inkWidth=+e.target.value
 for(let [id,k] of [['inkPaper','paper'],['inkSize','size'],['inkGuide','guide']])$('#'+id).oninput=e=>{pad[k]=e.target.value;dirty();paintSheet(canvas,sheet)}
 let point=e=>{let r=canvas.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]}
-let commit=l=>{sheet.lines.push(l);sheet.redo=[];dirty();paintSheet(canvas,sheet)}
+let commit=l=>{if(sheet.locked)return;sheet.lines.push(l);sheet.redo=[];dirty();paintSheet(canvas,sheet)}
 canvas.onpointerdown=e=>{
-if(pointer!=null||e.button!==0||padBusy)return
+if(sheet.locked||pointer!=null||e.button!==0||padBusy)return
 let l={kind:ink,width:inkWidth,color:ink==='Highlighter'&&['#173666','#101933'].includes(inkColor)?'#e6da00':inkColor,points:[point(e)]}
 if(ink==='Text'){
-modal('Insert text','<form id="typePad">'+field('text','Text','','area')+'<button class="primary">Insert</button></form>')
-$('#typePad').onsubmit=ev=>{ev.preventDefault();let text=ev.target.elements.text.value;if(text.trim())commit({...l,text});dlg.close()};return
+e.preventDefault();typeOnPage(canvas,l,commit);return
 }
 pointer=e.pointerId;canvas.setPointerCapture(pointer);stroke=l;paintSheet(canvas,sheet,stroke)
 }
@@ -1438,12 +1502,32 @@ pad={...doc,id:x.id,name:x.title,saved:true,dirty:false}
 }
 go(14)
 }
+function syncPadLock(){
+ const locked=!!pageSheet().locked,b=$('[data-do="pad:lock"]')
+ $('#studio').classList.toggle('locked',locked)
+ $('#sheet').style.cursor=locked?'default':ink==='Text'?'text':'crosshair'
+ b.setAttribute('aria-pressed',String(locked))
+ b.title=b.ariaLabel=locked?'Unlock page':'Lock page'
+ b.innerHTML=icon(locked?'LockKeyhole':'LockOpen')+'<span>'+b.title+'</span>'
+ all('#studio .padTools :is(input,button,select),#studio [data-do="pad:delete"]').forEach(el=>el.disabled=locked)
+ $('#inkTitle').readOnly=locked
+ $('#sheet').setAttribute('aria-label',locked?'Locked page':'Writing surface')
+}
 function padAction(k){
+$('#inkEditor')?.blur()
 if(!pad||padBusy)return
 let p=pageSheet(),studio=$('#studio')
 if(k==='save'||k==='download')return writePad(k)
-if(k==='tools'||k==='full'){
-let el=$('[data-do="pad:'+k+'"]'),on=studio.classList.toggle(k==='tools'?'minimal':'widePad')
+if(k==='lock'){p.locked=!p.locked;dirty();syncPadLock();return}
+if(p.locked&&!['prev','next','add','new','confirmnew','zoom','plus','minus','full','tools'].includes(k))return
+if(k==='tools'){
+ const hidden=studio.classList.toggle('toolsHidden'),b=$('[data-do="pad:tools"]')
+ b.title=b.ariaLabel=hidden?'Show tools':'Hide tools'
+ b.innerHTML=icon(hidden?'Eye':'EyeOff')+'<span>'+b.title+'</span>'
+ b.setAttribute('aria-expanded',String(!hidden));return
+}
+if(k==='full'){
+let el=$('[data-do="pad:'+k+'"]'),on=studio.classList.toggle('widePad')
 el.innerHTML=icon(on?'Minimize':'Maximize')+'<span>'+(on?'Exit fullscreen':'Fullscreen')+'</span>';el.title=el.ariaLabel=el.textContent;return
 }
 if(['clear','delete'].includes(k)||k==='new'&&pad.dirty)return modal(k==='new'?'Discard unsaved changes?':k==='clear'?'Clear this page?':'Delete this page?',B('Cancel','close')+B('Continue','pad:confirm'+k,'danger'))
@@ -1457,7 +1541,7 @@ else if(k==='clear'){pad.pages[pad.index]=newSheet();dirty()}
 else if(k==='zoom'){fitWidth=!fitWidth;padScale=100}
 else if(k==='minus'||k==='plus'){fitWidth=true;padScale=Math.min(300,Math.max(40,padScale+(k==='plus'?10:-10)))}
 else ink=k
-let previousX=$('.sheetArea').scrollLeft,previousScroll=$('.sheetArea').scrollTop;let wide=studio.classList.contains('widePad'),minimal=studio.classList.contains('minimal')
+let previousX=$('.sheetArea').scrollLeft,previousScroll=$('.sheetArea').scrollTop;let wide=studio.classList.contains('widePad'),minimal=studio.classList.contains('toolsHidden')
 render();if(wide)padAction('full');if(minimal)padAction('tools');if(!['prev','next','new','add','delete'].includes(k)){$('.sheetArea').scrollTop=previousScroll;$('.sheetArea').scrollLeft=previousX}
 }
 window.addEventListener('beforeunload',e=>{if(pad?.dirty){e.preventDefault();e.returnValue=true}})
@@ -1532,6 +1616,7 @@ function logChange(k,x,previous){
  x.history.push({date,value:k==='projects'?+x.progress:x.status==='Completed'?100:x.status==='In Progress'?50:0,completedHere})
 }
 function syncFocus(){
+ if(!focusMode)closeScenes()
  if(!$('#timerPage'))return
  $('main').scrollTop=0
  if(tool<2)$('.immersion h1').textContent=[$('#timerSub').value,$('#topicName').value].filter(Boolean).join(' · ')
@@ -1638,18 +1723,152 @@ function timer(){
  <div class="sessionActions flex wrap center">${B(t?.start?'Pause':t?'Resume':'Start','toggleTimer','primary','Timer')+B(watch?'Stop & save':'Save Session','finishTimer','','Check')+B('Reset','resetTimer','danger','RotateCcw')}</div>`
  const heading=[t?.subject||subs[0],t?.topic].filter(Boolean).join(' · ')
  return `<div id="timerPage"><div class="tmHead flex"><h1 class="grow">Study Timer</h1><div id="sky">${sky()}</div>${B('Fullscreen','focus','','Maximize')+add('sessions','Manual entry')}</div>
- <div class="immersion"><select aria-label="Timer background" id="backdrop">${opts(Object.keys(backdrops),backdropName())}</select><span>${tool<2?'Focus session':tools9[tool]}</span>${plain('Minimize','focus')}<h1>${esc(tool<2?heading:tools9[tool])}</h1></div>
+ <div class="immersion">${sceneMenu()}<span>${tool<2?'Focus session':tools9[tool]}</span>${plain('Minimize','focus')}<h1>${esc(tool<2?heading:tools9[tool])}</h1></div>
  ${tabs(tools9,tools9[tool],'tool','big')}
  <section class="panel tmMain"><div class="tmFace">${dial}</div><div class="col tmFields">${controls}${tool<2&&D.timer?.start&&t!==D.timer?'<small>Starting pauses your other session.</small>':''}</div></section>
  <div class="tmBottom">${panel(title('Daily goal','Timer',B('Dashboard','go:0','plain'))+'<div id="todayLive">'+timerSummary()+'</div>')}${panel(title('Recent sessions','Clock',B('History','go:8'))+ '<div id="recentTimes">'+sessionsList(latest(D.sessions).slice(0,5))+'</div>')}</div></div>`
 }
 const backdrops={'Blue hour':'lake-night','First light':'lake-morning','Sunlit lake':'lake-afternoon','Afterglow':'lake-evening','Moon valley':'valley-night','Mountain dawn':'valley-morning','Highlands':'valley-afternoon','Golden hour':'valley-evening','Rain':'rain','Mist':'fog','Clouds':'cloud','App theme':''}
-const backdropName=()=>Object.hasOwn(backdrops,localStorage.getItem(dataKey+'.scene'))?localStorage.getItem(dataKey+'.scene'):'Blue hour'
-function applyBackdrop(){
- const file=backdrops[backdropName()]
- document.body.style.setProperty('--backdrop',file?'url("art/scenes/'+file+'.webp")':'linear-gradient(var(--a),var(--bg))')
- $('#backdrop').onchange=e=>{localStorage.setItem(dataKey+'.scene',e.target.value);applyBackdrop()}
+const garden={
+ 'Cherry bloom':'1462275646964-a0e3386b89fa','Sunflowers':'1470509037663-253afd7f0f51','Golden petals':'1490750967868-88aa4486c946',
+ 'Forest light':'1441974231531-c6227db76b6e','Alpine lake':'1470770841072-f978cf4d019e','Misty hills':'1470071459604-3b5ec3a7fe05',
+ 'Pine river':'1473448912268-2022ce9509d8','Green leaves':'1497250681960-ef046c08a56e','Seaside':'1507525428034-b723cf961d3e','Ocean swell':'1518837695005-2083093ee35b'
 }
+const autoName='Weather',sceneKey=()=>dataKey+'.focusBackground'
+function safePhoto(src){
+ try{const u=new URL(src);return u.protocol==='https:'&&['upload.wikimedia.org','thumb.wikimedia.org'].includes(u.hostname)&&!u.username&&!u.password?u.href:''}catch{return ''}
+}
+function selectedScene(){
+ try{
+  const item=JSON.parse(localStorage.getItem(sceneKey()))
+  if(item?.name==='Online'&&safePhoto(item.url))return item
+  if(Object.hasOwn(garden,item?.name)||Object.hasOwn(backdrops,item?.name))return item
+ }catch{}
+ return {name:autoName}
+}
+function sceneUrl(item){
+ if(item.name===autoName){
+  const w=currentScene()
+  const file=w.kind!=='clear'?w.file:w.sun==='rise'?'lake-morning':w.sun==='set'?'valley-evening':w.file
+  return 'art/scenes/'+file+'.webp'
+ }
+ if(item.name==='Online')return safePhoto(item.url)
+ if(Object.hasOwn(garden,item.name))return 'art/garden/'+garden[item.name]+'.jpg'
+ return backdrops[item.name]?'art/scenes/'+backdrops[item.name]+'.webp':''
+}
+function sceneMenu(){
+ return `<div id="sceneControl">
+ <button id="sceneButton" type="button" aria-label="Timer background" aria-expanded="false" aria-controls="scenePanel">${icon('Images')}<span></span>${icon('ChevronDown')}</button>
+ <div id="scenePanel" hidden>
+ <div class="sceneRow"><strong>Background</strong><button type="button" id="sceneClose" aria-label="Close backgrounds">${icon('X')}</button></div>
+ <div class="sceneTabs"><button type="button" id="localScenes">Themes</button><button type="button" id="webScenes">${icon('Globe')}Online</button></div>
+ <div id="sceneList"></div>
+ <div id="sceneOnline" hidden><form id="sceneSearch"><input type="search" required maxlength="90" aria-label="Search backgrounds" placeholder="Flowers, mountains, ocean…"><button aria-label="Search images">${icon('Search')}</button></form>
+ <small id="sceneInfo" role="status">Search photos on Wikimedia Commons</small><div id="webResults" class="sceneGrid"></div></div>
+ </div></div>`
+}
+function applyBackdrop(){
+ const button=$('#sceneButton')
+ if(!button)return
+ const item=selectedScene(),url=sceneUrl(item),auto=item.name===autoName
+ const w=currentScene()
+ const label=auto?(w.kind==='clear'?({rise:'Sunrise',set:'Sunset'}[w.sun]||w.phase):w.kind):item.name
+ button.querySelector('span').textContent=item.name
+ button.title=auto?'Weather · '+label:item.title||label
+ const image=url?'url('+JSON.stringify(url)+')':'linear-gradient(var(--a),var(--bg))'
+ const fallback=item.name==='Online'?', url("art/scenes/lake-night.webp")':''
+ document.body.style.setProperty('--backdrop',image+fallback)
+ document.body.style.setProperty('--sceneShade',auto&&w.phase==='night'?'#04112fa6':'#08183266')
+}
+function closeScenes(){
+ const panel=$('#scenePanel')
+ if(panel){panel.hidden=true;$('#sceneButton').setAttribute('aria-expanded','false')}
+}
+function mountScenes(){
+ const root=$('#sceneControl'),btn=$('#sceneButton'),panel=$('#scenePanel')
+ const local=$('#localScenes'),web=$('#webScenes'),list=$('#sceneList'),online=$('#sceneOnline')
+ const info=$('#sceneInfo'),results=$('#webResults'),form=$('#sceneSearch')
+ let request,action=0
+ function select(item){
+  if(!root.isConnected)return
+  try{localStorage.setItem(sceneKey(),JSON.stringify(item))}catch{toast('Unable to save background');return}
+  applyBackdrop();closeScenes();btn.focus({preventScroll:true})
+ }
+ function tab(remote){
+  local.setAttribute('aria-pressed',String(!remote));web.setAttribute('aria-pressed',String(remote))
+  list.hidden=remote;online.hidden=!remote
+  if(remote)form.querySelector('input').focus()
+ }
+ function card(item){
+  const b=document.createElement('button')
+  b.type='button';b.className='sceneCard';b.title=item.title||item.name
+  const active=selectedScene()
+  b.setAttribute('aria-pressed',String(active.name===item.name&&(item.name!=='Online'||active.url===item.url)))
+  const url=sceneUrl(item)
+  const label=document.createElement('span');label.textContent=item.title||item.name
+  if(url){
+   const im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.loading='lazy';im.src=url
+   im.onerror=()=>{if(item.name==='Online'){b.disabled=true;label.textContent='Unavailable'}}
+   b.append(im)
+   if(item.name==='Online')b.disabled=true
+   im.onload=()=>b.disabled=false
+  }
+  b.append(label);b.onclick=()=>select(item)
+  return b
+ }
+ function showThemes(){
+  list.replaceChildren()
+  const weather=card({name:autoName,title:'Automatic · Weather'})
+  weather.classList.add('autoScene');list.append(weather)
+  const current=selectedScene()
+  if(current.name==='Online'){
+   const active=card(current);active.classList.add('autoScene');list.append(active)
+   if(Number.isInteger(current.id)){
+    const link=document.createElement('a');link.href='https://commons.wikimedia.org/?curid='+current.id;link.target='_blank';link.rel='noopener';link.textContent='Photo credits & license ↗';list.append(link)
+   }
+  }
+  for(const [name,items] of [['Flowers',Object.keys(garden).slice(0,3)],['Nature',Object.keys(garden).slice(3)],['Landscapes',Object.keys(backdrops)]]){
+   const heading=document.createElement('strong');heading.textContent=name
+   const grid=document.createElement('div');grid.className='sceneGrid'
+   grid.append(...items.map(name=>card({name})));list.append(heading,grid)
+  }
+ }
+ btn.onclick=()=>{
+  if(!panel.hidden)return closeScenes()
+  showThemes();tab(false);panel.hidden=false;panel.scrollTop=0;btn.setAttribute('aria-expanded','true')
+ }
+ $('#sceneClose').onclick=()=>{closeScenes();btn.focus()}
+ local.onclick=()=>tab(false);web.onclick=()=>tab(true)
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const query=form.querySelector('input').value.trim()
+  if(!query)return
+  const id=++action
+  request?.abort();request=new AbortController()
+  const timeout=setTimeout(()=>request.abort(),13000)
+  results.replaceChildren();info.textContent='Searching Wikimedia Commons…'
+  try{
+   const params=new URLSearchParams({action:'query',generator:'search',gsrsearch:query+' filetype:bitmap',gsrnamespace:6,gsrlimit:18,prop:'imageinfo',iiprop:'url|mime|size',iiurlwidth:1280,format:'json',origin:'*'})
+   const res=await fetch('https://commons.wikimedia.org/w/api.php?'+params,{signal:request.signal,referrerPolicy:'no-referrer'})
+   if(!res.ok)throw Error()
+   const data=await res.json()
+   if(id!==action||!root.isConnected)return
+   if(data.error)throw Error()
+   for(const row of Object.values(data.query?.pages||{}).sort((a,b)=>a.index-b.index)){
+    const img=row.imageinfo?.[0],url=safePhoto(img?.thumburl||img?.url)
+    if(!url||!['image/jpeg','image/png','image/webp'].includes(img?.mime))continue
+    results.append(card({name:'Online',url,title:row.title.replace(/^File:/,'').replace(/\.[^.]+$/,''),id:row.pageid}))
+   }
+   info.textContent=results.childElementCount?'Tap a photo to apply · Wikimedia Commons':'No photos found. Try a different search.'
+  }catch{if(id===action)info.textContent='Search unavailable. Check your connection and try again.'}
+  finally{clearTimeout(timeout)}
+ }
+ applyBackdrop()
+}
+document.addEventListener('pointerdown',e=>{if($('#scenePanel:not([hidden])')&&!e.target.closest('#sceneControl'))closeScenes()})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('#scenePanel:not([hidden])')){e.preventDefault();e.stopImmediatePropagation();closeScenes();$('#sceneButton').focus()}
+},true)
 function duration(){return [3600,60,1].reduce((n,v,i)=>n+v*Number($('#dur'+i)?.value||0),0)*1000}
 function tick(){
  if(day()!==today)updateDay()
@@ -3073,7 +3292,7 @@ case 'clear':{
 if(!confirm('Clear all study records, PDFs and preferences from this workspace and synced devices? This cannot be undone.'))return
 quiz=null;pad=null;let removed=[...new Set([...D.deletedSessions,...D.sessions.map(x=>x.id)])],name=D.name;if(db){db.close();db=null}
 await new Promise((ok,no)=>{let req=indexedDB.deleteDatabase(pdfKey);req.onsuccess=ok;req.onerror=()=>no(req.error);req.onblocked=()=>toast('Close other StudyHub tabs to finish clearing PDFs.')})
-inbox.reset();D=structuredClone(base);D.deletedSessions=removed;D.name=name;for(let suffix of ['.village','.categories9','.alarm','.nightTheme','.dayTheme','.clockFormat','.scene','.quizLang'])localStorage.removeItem(dataKey+suffix);localStorage.removeItem(dataKey+'.location');localStorage.removeItem(dataKey+'.manualCity');sessionStorage.removeItem(dataKey+'.lastWeather');resetWeather();save();return go(0)}
+inbox.reset();D=structuredClone(base);D.deletedSessions=removed;D.name=name;for(let suffix of ['.village','.categories9','.alarm','.nightTheme','.dayTheme','.clockFormat','.scene','.focusBackground','.quizLang'])localStorage.removeItem(dataKey+suffix);localStorage.removeItem(dataKey+'.location');localStorage.removeItem(dataKey+'.manualCity');sessionStorage.removeItem(dataKey+'.lastWeather');resetWeather();save();return go(0)}
 case 'legacy':return download('StudyHub-previous-workspace.json',new Blob([localStorage.getItem('studyhub3')],{type:'application/json'}))
 case 'weather':return weatherDialog()
 case 'gpsNow':localStorage.removeItem(dataKey+'.manualCity');localStorage.setItem(dataKey+'.location','gps');weatherState.reading=null;weatherState.place=null;return requestWeather('gps')
@@ -3137,6 +3356,7 @@ function currentScene(){
  return Landscapes.choose(new Date(),page,reading,offset)
 }
 function updateScene(){
+ if(page===12&&$('#sceneButton'))applyBackdrop()
  const banner=$('main .top')
  if(!banner)return
  const scene=currentScene()
