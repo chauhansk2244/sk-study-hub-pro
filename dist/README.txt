@@ -1,3 +1,56 @@
+StudyHub Pro v35  |  30 December 2026
+
+Update
+Export a full backup first on each device that has unique records. Use the
+same site address and account. For GitHub Pages, copy the contents of dist/
+to the directory that currently serves index.html. Include all scripts, CSS,
+images, PDF.js and vendor assets. Keep existing server and Firebase settings.
+Use HTTPS or localhost. Opening index.html directly can block module loading.
+
+Study history
+Weeks run Monday through Sunday. Select History for older weeks and use the
+date under the greeting for individual days. A bar fills at the daily goal.
+Hover or tap it for the actual time, including time beyond the goal.
+Running and paused sessions are previews. Resetting an incomplete countdown
+discards it. A completed countdown is saved once automatically. Done closes
+that session. For the stopwatch, choose Stop & save to record elapsed time.
+Analytics lists weeks with activity. Expand each day to see the time slots.
+Task progress counts completed tasks across the entire task list.
+
+Sync
+Guest work stays in this browser. For shared history, use the same Firebase
+user on each device and check the sync status. A refresh cannot recover a
+record that no device or backup still contains. A running timer stays on the
+device where it was started. Saved sessions sync when the connection works.
+Storage limits still apply. Export backups periodically.
+
+Writing Pad and timer
+Swipe the toolbar horizontally for more controls on narrow screens. Scroll
+the paper with two fingers or use Fit page. Save to Notes keeps editable ink
+and a PDF. The fullscreen timer has 11 scenes plus the current app theme.
+Use the browser or device Back action to revisit pages.
+
+Quiz and media
+Choose English or Hindi before starting. HTML ID and class, forms, basic
+HTML and JavaScript arrays include interview practice. Other topics depend
+on available Wikipedia extracts and saved explanations. Results may be
+shorter than the selected count. Standard trivia categories use Open Trivia
+DB in English. Hindi uses Hindi Wikipedia. Online searches send topic names
+to Wikipedia. The selector example lookup uses public MDN documentation.
+Offline mode skips these lookups.
+Projects use the GitHub preview or a Wikimedia image selected by project
+category. Built-in covers remain if unavailable. Video and remote PDF
+previews depend on the provider's permissions. Local PDF previews use PDF.js.
+
+Checks
+From the extracted directory run node tests/functional.cjs, node tests/progress.cjs
+and node tests/v35.cjs. Browser checks used Chromium viewports at 390, 820
+and 1366 pixels with sample records. Additional width checks covered 320,
+768, 1024, 1440 and 1920 pixels. Cloud merge and external preview responses
+were simulated. Physical device behavior and production accounts were not tested.
+
+Earlier release notes follow. The v35 behavior above takes precedence.
+
 StudyHub v34 | Live dashboard
 Start focus begins a 25-minute General session immediately. Tap Study Timer
 for custom timings and subjects. Pause or resume directly on the dashboard.
@@ -14,20 +67,6 @@ offers ten styles for the current tab. Tap the active style to restore the
 original design. The day/night control works within each style.
 Weather banners follow the district clock and rotate by day and section.
 Haze is an estimate based on the provider and available visibility data.
-
-GitHub Pages
-
-ZIP extract karo aur saari files ek saath repository ke root me upload karo.
-index.html seedhe root me rakho. File names aur capital letters same rehne do.
-Pehle se host ki hui copy update karte samay naye HTML, JS, CSS aur assets
-ek saath update karo. GitHub Pages ke publishing source me root select karo.
-Is copy ke liye build ya npm install ki zaroorat nahi hai.
-Personal records, login state aur uploaded PDFs is source ZIP ka hissa nahi hain.
-Naye domain par login ya backup restore karna pad sakta hai.
-
-Local checks (Node.js)
-  node test-functional.cjs
-  node test-progress.cjs
 
 Quick start
 
@@ -83,7 +122,7 @@ Mic access: https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUse
 
 v27 | Assistant and dashboard
 Serve the complete folder via Live Server on localhost or HTTPS. Allow sound and microphone.
-The four built-in synthetic voices run locally. Keep voice-worker.js, espeak-ng.js and espeak-ng.wasm.
+The four built-in synthetic voices run locally. Keep voice-worker.js and vendor/espeak.
 The first use loads a roughly 18 MB speech engine. Asha is the new default. In AI settings,
 select a sample, adjust the rate, turn reading typed replies off or enable Auto-send.
 Auto-send defaults to on for completed voice-only questions. Disable Auto-send
@@ -92,8 +131,8 @@ Browser recognition may need internet. If unavailable, sign in and optionally sw
 Gemini microphone to send short audio clips to Gemini. Tap Stop or pause for 3 seconds with Auto-send on.
 The date under the greeting selects the progress day, including saved days.
 
-Bundled eSpeak NG 1.0.2 npm distribution (unmodified). See espeak-LICENSE.txt
-and espeak-README.md for the license and build instructions.
+Bundled eSpeak NG 1.0.2 npm distribution (unmodified). See vendor/espeak/LICENSE
+and vendor/espeak/README.md for the license and build instructions.
 Source: https://github.com/ianmarmour/espeak-ng.js and https://github.com/espeak-ng/espeak-ng
 
 v26 | One StudyHub login
@@ -112,7 +151,7 @@ Owner setup • Firebase project studyhub-7c95b
    This protects the service beyond the UI login check. Check quotas, billing
    and model availability before going live. For a public deployment configure
    Firebase App Check for your own domain before enforcing App Check.
-4. Same hosting origin par poora folder upload karo, including shared.js and the voice files. Publish
+4. Same hosting origin par poora folder upload karo, including vendor/. Publish
    karne se pehle real test account se online chat aur voice preview check karo.
    Models used here are gemini-3.5-flash-lite and gemini-3.8-flash-tts.
    Free quotas and service availability depend on your project.
@@ -294,5 +333,5 @@ DD/MM/YY. Yesterday remains selected until the first study session if applicable
 On desktop click the progress history label below your name to change the day.
 Syllabus chapters scroll inside a capped area on screens up to 1024 CSS pixels.
 Phone menu placement follows the menu button as the top logo moves. Reduced
-motion preferences are respected. Upload studio.css and cap-clean.png with
+motion preferences are respected. Upload studio.css and art/cap-clean.png with
 the other files. Keep the same account, browser and origin for existing data.

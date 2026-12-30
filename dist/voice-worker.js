@@ -1,5 +1,5 @@
-import speak from './espeak-ng.js'
-const binary=fetch('./espeak-ng.wasm').then(r=>{
+import speak from './vendor/espeak/dist/espeak-ng.js'
+const binary=fetch('./vendor/espeak/dist/espeak-ng.wasm').then(r=>{
  if(!r.ok)throw Error('Speech engine missing')
  return r.arrayBuffer()
 }).then(b=>new Uint8Array(b)).catch(()=>null)

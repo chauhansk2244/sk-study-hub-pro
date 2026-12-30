@@ -46,11 +46,13 @@ const Landscapes = (() => {
   const date=wallTime(instant,offset)
   const fresh=reading?.at&&instant.getTime()-reading.at>3600000?null:reading
   const phase=period(date,fresh),kind=condition(fresh)
+  const m=date.getHours()*60+date.getMinutes()
+  const sun=Math.abs(m-minutes(fresh?.rise,360))<=32?'rise':Math.abs(m-minutes(fresh?.set,1080))<=32?'set':''
   const serial=Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000)
   const n=serial+page
   const scene=kind==='clear'?['lake','valley'][n%2]+'-'+phase:({storm:'rain',snow:'cloud'})[kind]||kind
   const mirror=kind==='clear'?n%4>1:n%2===1
-  return {phase,kind,file:scene,mirror,position:45+(n%3)*5,key:[page,serial,phase,kind].join('-')}
+  return {phase,kind,sun,file:scene,mirror,position:45+(n%3)*5,key:[page,serial,phase,kind,sun].join('-')}
  }
  return {choose,wallTime,greeting,fallbackCode,needsParticles}
 })()
