@@ -993,6 +993,114 @@ const groupsFor=k=>k=='topics'?D.subjects:k=='bookmarks'||k=='notes'?[...new Set
 async function localFile(action,id,file){if(!db)db=await new Promise((ok,no)=>{let r=indexedDB.open(pdfKey,1);r.onupgradeneeded=()=>r.result.createObjectStore('pdf');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
 return new Promise((ok,no)=>{let s=db.transaction('pdf','readwrite').objectStore('pdf'),r=action=='put'?s.put(file,id):s[action](id);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 let pdfSrc
+function noteModes(x){
+ modal(x.title,'<div class="col">'+B('Open as PDF','readNote:notes:'+x.id,'primary','FileText')+B('Open in Writing Pad','padNote:notes:'+x.id,'','PenTool')+'</div>')
+}
+function textPad(x){
+ const doc=blankPad(),ctx=document.createElement('canvas').getContext('2d')
+ doc.name=x.title+' · Copy';doc.guide='Plain';doc.paper='#ffffff'
+ let y=102
+ function add(text,size){
+  if(y+size>1610){doc.pages.push(newSheet());y=102}
+  if(text)doc.pages.at(-1).lines.push({kind:'Text',width:3,fontRatio:size/1190,color:'#182336',text,points:[[.068,y/1684]]})
+  y+=size*1.56
+ }
+ function paragraph(str,size){
+  ctx.font=size+'px sans-serif'
+  let line=''
+  for(const part of str.split(/(\s+)/u)){
+   if(line&&ctx.measureText(line+part).width>1020){add(line,size);line=''}
+   if(ctx.measureText(part).width<=1020){line+=part;continue}
+   for(const char of part){
+    if(ctx.measureText(line+char).width>1020){add(line,size);line=''}
+    line+=char
+   }
+  }
+  add(line,size)
+ }
+ paragraph(x.title||'Note',42);y+=18
+ for(const str of (x.body||'').split(/\r?\n/))paragraph(str,29)
+ return doc
+}
+function noteFile(x){
+ return x.hasPdf?fileStore('get',x.id):buildPdf(textPad(x))
+}
+function setupNoteZoom(pages){
+ const wrap=document.createElement('div'),tools=document.createElement('div')
+ wrap.className='noteReader';tools.className='pdfZoom'
+ pages.replaceWith(wrap);wrap.append(pages,tools)
+ tools.innerHTML='<button type="button" aria-label="Zoom out">'+icon('Minus')+'</button><button type="button" aria-label="Fit width">100%</button><button type="button" aria-label="Zoom in">'+icon('Plus')+'</button>'
+ const [minus,reset,plus]=tools.children
+ let zoom=100
+ const change=next=>{
+  const old=zoom,center=(pages.scrollLeft+pages.clientWidth/2)/old
+  const anchor=Array.from(pages.children).find(el=>el.offsetTop+el.offsetHeight>pages.scrollTop)
+  const offset=anchor?(pages.scrollTop-anchor.offsetTop)/anchor.offsetHeight:0
+  zoom=Math.min(400,Math.max(50,next))
+  pages.style.setProperty('--noteWidth',zoom+'%')
+  minus.disabled=zoom<=50;plus.disabled=zoom>=400
+  reset.textContent=zoom+'%'
+  pages.scrollLeft=center*zoom-pages.clientWidth/2
+  if(anchor)pages.scrollTop=anchor.offsetTop+anchor.offsetHeight*offset
+ }
+ minus.onclick=()=>change(zoom-25);plus.onclick=()=>change(zoom+25);reset.onclick=()=>change(100)
+}
+const padImages=new WeakMap()
+let padSource
+function releaseSource(){
+ if(padSource){padSource.job.destroy().catch(()=>{});padSource=null}
+}
+async function sourceDocument(doc){
+ const pdf=await import('./pdfjs/pdf.min.mjs')
+ pdf.GlobalWorkerOptions.workerSrc=new URL('./pdfjs/pdf.worker.min.mjs',document.baseURI).href
+ const bytes=Uint8Array.from(atob(doc.originalPDF),ch=>ch.charCodeAt(0))
+ const job=pdf.getDocument({data:bytes,isEvalSupported:false})
+ return {job}
+}
+async function newPdfPad(x){
+ const file=await fileStore('get',x.id)
+ if(!file)throw Error('PDF unavailable. Sync the file and retry.')
+ const doc=blankPad()
+ doc.originalPDF=await new Promise((resolve,reject)=>{
+  const r=new FileReader()
+  r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=()=>reject(r.error);r.readAsDataURL(file)
+ })
+ doc.guide='Plain';doc.name=x.title+' · Copy'
+ const {job}=await sourceDocument(doc)
+ try{
+  const pdf=await job.promise
+  doc.pages=Array.from({length:pdf.numPages},(_,i)=>({...newSheet(),pdfPage:i+1}))
+  releaseSource();padSource={job,owner:doc}
+  return doc
+ }catch(e){await job.destroy();throw Error('Unable to open this PDF. Check whether it is password protected.')}
+}
+async function pdfSheet(pdf,sheet){
+ const page=await pdf.getPage(sheet.pdfPage),base=page.getViewport({scale:1})
+ const viewport=page.getViewport({scale:1684/Math.max(base.width,base.height)})
+ const image=document.createElement('canvas')
+ image.width=Math.round(viewport.width);image.height=Math.round(viewport.height)
+ await page.render({canvasContext:image.getContext('2d'),viewport}).promise
+ page.cleanup()
+ return image
+}
+async function mountPdfSheet(canvas,sheet,owner){
+ canvas.inert=true;canvas.style.visibility='hidden'
+ try{
+  if(padSource?.owner!==owner){
+   const {job}=await sourceDocument(owner)
+   if(pad!==owner||!canvas.isConnected){job.destroy();return}
+   releaseSource();padSource={job,owner}
+  }
+  const source=padSource
+  const image=await pdfSheet(await source.job.promise,sheet)
+  if(!canvas.isConnected||pad!==owner||pageSheet()!==sheet)return
+  if(source.last&&source.last!==sheet)padImages.delete(source.last)
+  source.last=sheet;padImages.set(sheet,image)
+  paintSheet(canvas,sheet)
+  canvas.style.visibility='visible';canvas.inert=false
+ }catch{if(canvas.isConnected)toast('This page could not be rendered. Reopen the PDF.')}
+}
+
 async function showPdf(){
  const el=$('dialog[open] #pdf')||$('main #pdf')
  if(!el||el.dataset.loading)return
@@ -1000,6 +1108,7 @@ async function showPdf(){
  const pages=document.createElement('div')
  pages.className='inlinePages';pages.textContent='Opening PDF…'
  el.hidden=true;el.after(pages)
+ if(find("notes",el.dataset.id))setupNoteZoom(pages)
  await renderPages(pages,el.dataset.id)
 }
 function editor(k,id,init={}){
@@ -1141,7 +1250,7 @@ let left=title(t?'Task Groups':r?'Subjects':m?'Folders':'Categories','',plain('P
 let mid=title((cat||'All '+name)+' ('+rows.length+')',glyph[page],(m?add('notes'):'')+(t?plain('CalendarDays','go:13'):'')+`<select style="width:auto;font-size:.84rem" id="sorter">${opts(['Recent','Title',...t?['Priority','Due Date']:r?['Due Date']:[]],sort)}</select>`)+toolrow(tabsList,'Search '+k+'...')+`<div class="list ${view=='grid'?'pair':''}">${rows.map(x=>`<div class="record flex searchable">${t||r?check(k,x):square(m?'FileText':x.type=='Video'?'Youtube':'Link',x.hasPdf?5:1)}<button class="plain grow" style="text-align:left;display:block" data-do="${m?'select':'edit'}:${k}:${x.id}"><h3>${esc(x.title)}</h3>${tag(x.subject)} ${m&&x.topicId?tag(find('topics',x.topicId)?.title||'Archived topic',4):''} ${x.tag?tag(x.tag,4):''} <small>　${fmt(x.date)} ${t?' · '+hm(x.duration):''}</small></button>${b&&x.url?plain('ExternalLink','open:'+k+':'+x.id):''}${t?tag(x.priority,x.priority=='High'?5:x.priority=='Low'?2:7):r?tag(x.status=='Completed'?'Revised':x.date<today?'Overdue':x.date==today?'Due':'Upcoming',x.status=='Completed'?2:x.date<today?5:0):star(k,x)}${t||r?star(k,x):''}${b&&original(x)?trash(k,x):more(k,x)}</div>`).join('')||none}</div>`
 let right=t?panel(title('New task','Pencil')+`<form id="quick" class="col"><input required name="title" placeholder="Practice array methods"><div class="pair"><select name="subject">${opts(groups.length?groups:['General'],cat)}</select><select name="priority">${opts(['High','Medium','Low'])}</select><input name="date" type="date" required value="${today}"><input name="time" type="time" aria-label="Reminder time" value="09:00" required><input name="duration" aria-label="Minutes" type="number" min="1" max="1440" value="60" required></div><button class="primary">${icon("Plus")} Add task</button></form>`)+panel(title("Today's Schedule ("+q.length+" tasks)",'CalendarDays')+q.sort((a,b)=>a.time.localeCompare(b.time)).map(x=>`<div class="flex small">${check(k,x)}${x.time} <span class="ellipsis">${esc(x.title)}</span></div>`).join('')+B('View Full Schedule','go:13','plain full cyan'))+panel(title('Task Overview','ChartColumn')+`<div class="flex wrap">${tag(a.length+' Total')}${tag(done(a)+' Done',2)}${tag(late.length+' Overdue',5)}</div>`):r?panel(title('Quick Revision','Zap')+'<div class="pair">'+B('Quick Notes','go:2')+B('Due first','dueFirst')+B('Flashcards','cards')+B('Past Questions','go:5')+'</div>')+panel(title('Revision Calendar','CalendarDays')+calendar())+panel(title('Study Streak','Flame',tag((()=>{return totals().streak})()+' Days',2))):m?notePreview(active):panel(title('Quick Actions','Zap')+'<div class="pair">'+add(k)+B('New Category','groupAdd:categories')+B('Import Bookmarks','import:bookmarks')+B('Export Bookmarks','export:bookmarks')+'</div>')+panel(title('Popular Tags','Tag')+'<div class="flex wrap">'+[...new Set(a.flatMap(x=>x.tags?.split(',')||[]))].map((s,i)=>B(s,'tag:'+s,'pill small')).join('')+'</div>')+panel(title('Recently Added','Clock')+a.slice(0,5).map(x=>B(x.title,'edit:bookmarks:'+x.id,'item','Bookmark')).join(''))
 return top(descriptions[k],add(k,m?'New Note':'Add '+labels[k])+(m?B('Upload PDF','upload','','Upload')+B('New Folder','groupAdd:folders','','Folder'):B('Sync','sync','','RefreshCw'))+plain('EllipsisVertical','backup'))+metrics(stats,b?null:t?["Task progress",n]:r?['Overall Revision',n]:['Topics with notes',percent(new Set(a.filter(x=>x.topicId&&find('topics',x.topicId)).map(x=>x.topicId)).size,D.topics.length)])+`<div class="tri">${panel(left)}${panel(mid)}<div class="col">${right}</div></div>`}
-function notePreview(x){if(!x)return panel(none);return panel(title('Note Preview','FolderOpen')+(x.hasPdf?`<iframe id="pdf" data-id="${x.id}" title="PDF preview"></iframe>`:`<div class="book"><h3><mark>${esc(x.title)}</mark></h3>\n${esc(x.body)}</div>`)+`<div class="flex rowline">${square('FileText')}<div><b>${esc(x.title)}</b><br><small>${esc(x.subject)} · Modified ${fmt(x.date)}</small></div></div><div class="flex wrap">${(x.hasPdf?B('Fullscreen','fullPDF:notes:'+x.id):'')+B(x.pad?'Open in Writing Pad':'Open','open:notes:'+x.id,'primary','BookOpen')}${(x.pad?B('Open as PDF','readNote:notes:'+x.id):B('Edit','edit:notes:'+x.id,'','Pencil'))}${B('Share','share:notes:'+x.id,'','Share2')+B(x.fav?'Bookmarked':'Bookmark','fav:notes:'+x.id,x.fav?'yellow':'','Bookmark')}</div><hr>${title('Quick Actions','Zap')}<div class="pair">${['Move To','Rename','Download','Delete'].map((s,i)=>B(s,['edit','edit','download','delete'][i]+':notes:'+x.id,i==3?'danger':'')).join('')}</div>`)}
+function notePreview(x){if(!x)return panel(none);return panel(title('Note Preview','FolderOpen')+(x.hasPdf?`<iframe id="pdf" data-id="${x.id}" title="PDF preview"></iframe>`:`<div class="book"><h3><mark>${esc(x.title)}</mark></h3>\n${esc(x.body)}</div>`)+`<div class="flex rowline">${square('FileText')}<div><b>${esc(x.title)}</b><br><small>${esc(x.subject)} · Modified ${fmt(x.date)}</small></div></div><div class="flex wrap">${B('Fullscreen','fullPDF:notes:'+x.id)+B('Open as PDF','readNote:notes:'+x.id,'primary','FileText')+B('Open in Writing Pad','padNote:notes:'+x.id,'','PenTool')+(x.pad?'':B('Edit','edit:notes:'+x.id,'','Pencil'))}${B('Share','share:notes:'+x.id,'','Share2')+B(x.fav?'Bookmarked':'Bookmark','fav:notes:'+x.id,x.fav?'yellow':'','Bookmark')}</div><hr>${title('Quick Actions','Zap')}<div class="pair">${['Move To','Rename','Download','Delete'].map((s,i)=>B(s,['edit','edit','download','delete'][i]+':notes:'+x.id,i==3?'danger':'')).join('')}</div>`)}
 function calendar(){
 let now=new Date(),d=new Date(now.getFullYear(),now.getMonth()+month,1),a=[...D.tasks,...D.revision]
 return `<div class="flex between">${plain('ArrowLeft','month:-1')}<b>${d.toLocaleDateString('en',{month:'long',year:'numeric'})}</b>${plain('ArrowRight','month:1')}</div><div class="calendar">${'Sun Mon Tue Wed Thu Fri Sat'.split(' ').map(s=>'<small>'+s+'</small>').join('')}${'<span></span>'.repeat(d.getDay())}${Array.from({length:new Date(d.getFullYear(),d.getMonth()+1,0).getDate()},(_,i)=>{d.setDate(i+1);let t=d.toLocaleDateString('sv-SE');return B(i+1,'date:'+t,t==today?'active':a.some(x=>x.date==t)?'due':'plain')}).join('')}</div>`}
@@ -1208,8 +1317,9 @@ dlg.addEventListener('close',()=>{
 
 }
 async function pdfView(x,full=false){
-modal(x.title,`<div class="flex wrap pdfActions">${B('Fullscreen','pdfSize')+B('Download','download:'+(D.notes.includes(x)?'notes':'resources')+':'+x.id,'','Download')}${x.pad?B('Edit in Writing Pad','open:notes:'+x.id,'primary'):''}</div><iframe title="PDF document" id="pdf" data-id="${esc(x.id)}"></iframe>`,true)
+modal(x.title,`<div class="flex wrap pdfActions">${B('Fullscreen','pdfSize')+B('Download',(D.notes.includes(x)?'notePDFDownload:notes:':'download:resources:')+x.id,'','Download')}${D.notes.includes(x)?B('Open in Writing Pad','padNote:notes:'+x.id,'primary'):''}</div><iframe title="PDF document" id="pdf" data-id="${esc(x.id)}"></iframe>`,true)
 dlg.classList.add('reader')
+if(full&&D.notes.includes(x)){const ready=showPdf();await expandPDF();await ready;return}
 if(full){await expandPDF();return}
 await showPdf()
 }
@@ -1217,6 +1327,12 @@ let stopReader
 async function expandPDF(){
  let on=dlg.classList.toggle('expanded'),btn=dlg.querySelector('[data-do="pdfSize"]')
  btn.textContent=on?'Exit fullscreen':'Fullscreen';btn.setAttribute('aria-label',btn.textContent)
+ const reader=dlg.querySelector('.noteReader')
+ if(reader){
+  const surface=reader.firstElementChild
+  surface.className=on?'fullPages':'inlinePages'
+  return
+ }
  if(!on){stopReader?.();await showPdf();return}
  let pages=document.createElement('div')
  pages.className='fullPages';pages.textContent='Opening PDF…';dlg.append(pages)
@@ -1230,7 +1346,8 @@ async function renderPages(pages,id,full=false){
  if(full)stopReader=quit
  if(dlg.contains(pages))dlg.addEventListener('close',quit)
  try{
- let [pdf,file]=await Promise.all([import('./pdfjs/pdf.min.mjs'),fileStore('get',id)])
+ let note=find('notes',id)
+ let [pdf,file]=await Promise.all([import('./pdfjs/pdf.min.mjs'),note?noteFile(note):fileStore('get',id)])
  if(closed)return
  pdf.GlobalWorkerOptions.workerSrc=new URL('./pdfjs/pdf.worker.min.mjs',document.baseURI).href
  job=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false})
@@ -1384,13 +1501,16 @@ c.moveTo(x,y);if(l.kind==='Line')c.lineTo(a,b);else for(let [u,v] of pts)c.lineT
 c.stroke();c.restore()
 }
 function paintSheet(canvas,sheet,preview,doc=pad){
-let [w,h]=papers[doc.size]
+const image=padImages.get(sheet)
+let [w,h]=image?[image.width,image.height]:papers[doc.size]
 if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
 let c=canvas.getContext('2d')
 c.clearRect(0,0,w,h)
 for(let line of sheet.lines)drawLine(c,line,w,h)
 if(preview)drawLine(c,preview,w,h)
-c.save();c.globalCompositeOperation='destination-over';c.fillStyle=c.strokeStyle='#6392c44a'
+c.save();c.globalCompositeOperation='destination-over'
+if(image){c.drawImage(image,0,0);c.restore();return}
+c.fillStyle=c.strokeStyle='#6392c44a'
 if(doc.guide==='Dots'){for(let i=30;i<w;i+=30)for(let j=30;j<h;j+=30)c.fillRect(i,j,3,3)}
 else if(doc.guide!=='Plain'){c.beginPath();for(let j=50;j<h;j+=50){c.moveTo(0,j);c.lineTo(w,j)}if(doc.guide==='Grid')for(let i=50;i<w;i+=50){c.moveTo(i,0);c.lineTo(i,h)}c.stroke()}
 if(doc.guide==='Ruled'){c.fillStyle='#ea607a';c.fillRect(Math.round(w*.077),0,2,h)}
@@ -1456,6 +1576,7 @@ function typeOnPage(canvas,line,commit){
 function mountPad(){
 let canvas=$('#sheet'),sheet=pageSheet(),stroke,pointer,frame
 syncPadLock()
+if(sheet.pdfPage&&!padImages.has(sheet))mountPdfSheet(canvas,sheet,pad)
 let fingers=null
 canvas.addEventListener('touchstart',e=>{
  if(!sheet.locked&&e.touches.length===2){stroke=null;pointer=null;fingers=e.touches[0]}
@@ -1495,10 +1616,19 @@ if(padBusy)return
 if(pad?.id===x.id&&!pad.dirty)pad.name=x.title;
 if(pad?.id!==x.id){
 if(pad?.dirty)return modal('Replace unsaved work?',B('Keep editing','go:14')+B('Discard and open','replacePad:notes:'+x.id,'danger'))
-let scope=dataKey,doc=await fileStore('get','ink:'+x.id)
+const scope=dataKey
+let doc
+if(x.pad)doc=await fileStore('get','ink:'+x.id)
 if(scope!==dataKey)return
-if(!doc)return pdfView(x)
-pad={...doc,id:x.id,name:x.title,saved:true,dirty:false}
+if(doc)doc={...doc,id:x.id,name:x.title,saved:true,dirty:false}
+else{
+ if(x.hasPdf)toast('Opening PDF in Writing Pad…')
+ doc=x.hasPdf?await newPdfPad(x):textPad(x)
+ doc.subject=x.subject
+}
+if(scope!==dataKey){if(padSource?.owner===doc)releaseSource();return}
+if(padSource?.owner!==doc)releaseSource()
+pad=doc
 }
 go(14)
 }
@@ -1510,6 +1640,7 @@ function syncPadLock(){
  b.title=b.ariaLabel=locked?'Unlock page':'Lock page'
  b.innerHTML=icon(locked?'LockKeyhole':'LockOpen')+'<span>'+b.title+'</span>'
  all('#studio .padTools :is(input,button,select),#studio [data-do="pad:delete"]').forEach(el=>el.disabled=locked)
+ if(pageSheet().pdfPage)all('#inkGuide,#inkPaper,#inkSize').forEach(e=>e.disabled=true)
  $('#inkTitle').readOnly=locked
  $('#sheet').setAttribute('aria-label',locked?'Locked page':'Writing surface')
 }
@@ -1532,12 +1663,12 @@ el.innerHTML=icon(on?'Minimize':'Maximize')+'<span>'+(on?'Exit fullscreen':'Full
 }
 if(['clear','delete'].includes(k)||k==='new'&&pad.dirty)return modal(k==='new'?'Discard unsaved changes?':k==='clear'?'Clear this page?':'Delete this page?',B('Cancel','close')+B('Continue','pad:confirm'+k,'danger'))
 if(k.startsWith('confirm')){dlg.close();k=k.slice(7)}
-if(k==='new')pad=blankPad()
+if(k==='new'){releaseSource();pad=blankPad()}
 else if(k==='add'){pad.pages.push(newSheet());pad.index=pad.pages.length-1;dirty()}
 else if(k==='delete'){pad.pages.splice(pad.index,1);pad.index=Math.max(0,pad.index-1);dirty()}
 else if(k==='prev'||k==='next')pad.index=Math.max(0,Math.min(pad.pages.length-1,pad.index+(k==='prev'?-1:1)))
 else if(k==='undo'||k==='redo'){let [a,b]=k==='undo'?[p.lines,p.redo]:[p.redo,p.lines];if(a.length){b.push(a.pop());dirty()}}
-else if(k==='clear'){pad.pages[pad.index]=newSheet();dirty()}
+else if(k==='clear'){p.lines=[];p.redo=[];dirty()}
 else if(k==='zoom'){fitWidth=!fitWidth;padScale=100}
 else if(k==='minus'||k==='plus'){fitWidth=true;padScale=Math.min(300,Math.max(40,padScale+(k==='plus'?10:-10)))}
 else ink=k
@@ -1554,14 +1685,20 @@ function object(n,v){offsets[n]=size;put(n+' 0 obj\n'+v+'\n')}
 put('%PDF-1.4\n')
 object(1,'<< /Type /Catalog /Pages 2 0 R >>\nendobj')
 object(2,'<< /Type /Pages /Count '+doc.pages.length+' /Kids ['+doc.pages.map((s,i)=>(3+i*3)+' 0 R').join(' ')+'] >>\nendobj')
+const source=doc.originalPDF?await sourceDocument(doc):null
+try{
+const PDF=source?await source.job.promise:null
 for(let [i,sheet] of doc.pages.entries()){
+if(sheet.pdfPage)padImages.set(sheet,await pdfSheet(PDF,sheet))
 paintSheet(canvas,sheet,null,doc)
+w=canvas.width;h=canvas.height;padImages.delete(sheet)
 let jpeg=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.94)),n=3+i*3,ops=`q ${w/2} 0 0 ${h/2} 0 0 cm /Im Do Q\n`
 object(n,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w/2} ${h/2}] /Resources << /XObject << /Im ${n+1} 0 R >> >> /Contents ${n+2} 0 R >>\nendobj`)
 object(n+1,`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.size} >>\nstream`)
 put(jpeg);put('\nendstream\nendobj\n')
 object(n+2,`<< /Length ${ops.length} >>\nstream\n${ops}endstream\nendobj`)
 }
+}finally{if(source)await source.job.destroy()}
 let start=size
 put('xref\n0 '+offsets.length+'\n0000000000 65535 f \n')
 offsets.slice(1).forEach(n=>put(String(n).padStart(10,'0')+' 00000 n \n'))
@@ -1580,7 +1717,7 @@ if(!db)await fileStore('get',id)
 if(dataKey!==scope)return
 await new Promise((ok,no)=>{let tr=db.transaction('pdf','readwrite'),s=tr.objectStore('pdf');tr.oncomplete=ok;tr.onabort=()=>no(tr.error);s.put(doc,'ink:'+id);s.put(pdf,id)})
 if(dataKey!==scope)return
-let old=find('notes',id),entry={...old,id,date:today,subject:old?.subject||'Writing Pad',title:name,hasPdf:true,fileCloud:undefined,fileVersion:uid(),size:pdf.size,pad:true,body:doc.pages.flatMap(p=>p.lines.map(l=>l.text).filter(Boolean)).join('\n')}
+let old=find('notes',id),entry={...old,id,date:today,subject:old?.subject||doc.subject||'Writing Pad',title:name,hasPdf:true,fileCloud:undefined,fileVersion:uid(),size:pdf.size,pad:true,body:doc.pages.flatMap(p=>p.lines.map(l=>l.text).filter(Boolean)).join('\n')}
 D.notes=[entry,...D.notes.filter(x=>x.id!==id)]
 localStorage.setItem(dataKey,JSON.stringify(D));queueSync();pad.saved=true;pad.dirty=false;pad.name=name
 if(page===14){go(2);chosen=id;render()}toast('Saved to Notes · '+name)
@@ -2937,7 +3074,7 @@ function wheelRow(row){
  },{passive:false})
 }
 function download(name,blob){let el=document.createElement('a');el.href=URL.createObjectURL(blob);el.download=name;el.click();setTimeout(()=>URL.revokeObjectURL(el.href),30000)}
-async function openItem(k,id){let x=find(k,id);if(x.pad)return openPad(x);if(x.hasPdf)return pdfView(x);if(x.url&&/^https?:\/\//i.test(x.url))return window.open(x.url,'_blank','noopener');modal(x.title,x.hasPdf?`<iframe data-id="${x.id}" id="pdf" style="height:65vh"></iframe>`:`<div class="book">${esc(x.body)}</div>`,true);if(x.hasPdf)showPdf()}
+async function openItem(k,id){let x=find(k,id);if(k==='notes')return noteModes(x);if(x.pad)return openPad(x);if(x.hasPdf)return pdfView(x);if(x.url&&/^https?:\/\//i.test(x.url))return window.open(x.url,'_blank','noopener');modal(x.title,x.hasPdf?`<iframe data-id="${x.id}" id="pdf" style="height:65vh"></iframe>`:`<div class="book">${esc(x.body)}</div>`,true);if(x.hasPdf)showPdf()}
 function searchAll(q=''){
  modal('Search StudyHub','<input id="lookup" type="search" placeholder="Search pages, subjects, topics, tasks, notes…" value="'+esc(q)+'"><div class="list" id="results"></div>')
  const input=$('#lookup'),results=$('#results')
@@ -3120,6 +3257,8 @@ case 'finishTimer':{
 case 'olderWeeks':weeksShown+=6;return render()
 case 'journalDetail':week=weekStart(k);detail=k;view='details';metric=0;$('main').scrollTop=0;break
 case 'openWeek':week=k;detail='';view='details';metric=0;$('main').scrollTop=0;break
+case 'padNote':return openPad(x)
+case 'notePDFDownload':return download(x.title+'.pdf',await noteFile(x))
 case 'readNote':return pdfView(x)
 case 'delAttempt':return modal('Delete quiz result?',esc(D.attempts[k].title)+'<div class="dialogActions">'+B('Cancel','close')+B('Delete','dropAttempt:'+k,'danger')+'</div>')
 case 'dropAttempt':D.attempts.splice(+k,1);dlg.close();break
@@ -3140,7 +3279,7 @@ case 'village':{
  if(!p?.gps)return toast('Use current location first.')
  if(name)localStorage.setItem(dataKey+'.village',JSON.stringify({name,latitude:p.latitude,longitude:p.longitude}))
  else localStorage.removeItem(dataKey+'.village')
- p.name=name||p.detected;weatherDialog();paintWeather();return
+ p.name=name||p.detected;paintWeather();return
 }
 
 case 'roadmapPDF':return roadmapImport()
@@ -3166,7 +3305,7 @@ case 'visit':{
 case 'locateSubject':return locate('topics',null,D.subjects[k])
 case 'locate':if(x)return locate(k,x);return toast('Item unavailable')
 case 'show':go(keys.indexOf(k));if(k=='notes'){chosen=id;render();if(x?.pad)return act('select:notes:'+id)}else editor(k,id);return
-case 'select':chosen=id;if(x?.pad){render();return modal(x.title,'<div class="col">'+B('Open as PDF','readNote:notes:'+x.id,'primary','FileText')+B('Open in Writing Pad','open:notes:'+x.id,'','PenTool')+'</div>')}if(x?.hasPdf){render();return pdfView(x)}break
+case 'select':chosen=id;if(k==='notes'&&x){render();return noteModes(x)}break
 case 'weekly':view='';$('main').scrollTop=0;break
 case 'range':view='range';filter='All';break
 case 'metric':metric=+k;break
@@ -3294,6 +3433,12 @@ quiz=null;pad=null;let removed=[...new Set([...D.deletedSessions,...D.sessions.m
 await new Promise((ok,no)=>{let req=indexedDB.deleteDatabase(pdfKey);req.onsuccess=ok;req.onerror=()=>no(req.error);req.onblocked=()=>toast('Close other StudyHub tabs to finish clearing PDFs.')})
 inbox.reset();D=structuredClone(base);D.deletedSessions=removed;D.name=name;for(let suffix of ['.village','.categories9','.alarm','.nightTheme','.dayTheme','.clockFormat','.scene','.focusBackground','.quizLang'])localStorage.removeItem(dataKey+suffix);localStorage.removeItem(dataKey+'.location');localStorage.removeItem(dataKey+'.manualCity');sessionStorage.removeItem(dataKey+'.lastWeather');resetWeather();save();return go(0)}
 case 'legacy':return download('StudyHub-previous-workspace.json',new Blob([localStorage.getItem('studyhub3')],{type:'application/json'}))
+case 'weatherSave':{
+ const place=weatherState.place
+ if(place?.gps&&$('#villageName'))await act('village')
+ if(place)localStorage.setItem(dataKey+'.location',place.gps?'gps':JSON.stringify(place))
+ dlg.close();paintWeather();return
+}
 case 'weather':return weatherDialog()
 case 'gpsNow':localStorage.removeItem(dataKey+'.manualCity');localStorage.setItem(dataKey+'.location','gps');weatherState.reading=null;weatherState.place=null;return requestWeather('gps')
 case 'refreshWeather':{let pref=localStorage.getItem(dataKey+'.location');return pref&&pref!=='gps'?requestWeather('city',JSON.parse(pref)):requestWeather('gps')}
@@ -3452,14 +3597,16 @@ function paintWeather(){updateScene();if($('#sky'))$('#sky').innerHTML=sky()
  let el=$('.weather');if(el)el.innerHTML=weatherInner()
  if(!dlg.open||!$('#weatherInfo'))return
  let {place,reading:r,busy,error,results}=weatherState
- $('#weatherInfo').innerHTML=(busy?'<p role="status">Getting the latest weather…</p>':'')+(error?'<p role="alert" class="danger">'+esc(error)+'</p>':'')+(place?.gps&&!r?'<b>'+esc(place.name)+' · GPS ±'+place.accuracy+' m</b>':'')+(r?`<div class="weatherData"><div class="flex">${icon(weatherGlyph(r))}<strong>${Math.round(r.temperature_2m)}°C</strong><div>${esc(place.name)}<br>${weatherLabel(r)} · ${r.provider||'Open-Meteo'} · ${new Date(r.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div></div><div class="flex between wrap"><span>Feels like ${Math.round(r.apparent_temperature)}°C</span><span>Humidity ${r.relative_humidity_2m}%</span><span>Wind ${r.wind_speed_10m} km/h</span></div><small>${place.gps?(place.accuracy>1000?'Approximate location · ':'')+'GPS ±'+place.accuracy+' m · ':''}${place.latitude}°, ${place.longitude}°</small><small>${error?'Last successful update':'Updated'} · ${new Date(r.at).toLocaleString()}</small></div>`:'')
+ $('#googleWeather').href='https://www.google.com/search?q='+encodeURIComponent('weather '+(place?.name||''))
+
+ $('#weatherInfo').innerHTML=(busy?'<p role="status">Getting the latest weather…</p>':'')+(error?'<p role="alert" class="danger">'+esc(error)+'</p>':'')+(place?.gps&&!r?'<b>'+esc(place.name)+' · GPS ±'+place.accuracy+' m</b>':'')+(r?`<div class="weatherData"><div class="flex">${icon(weatherGlyph(r))}<strong>${Math.round(r.temperature_2m)}°C</strong><div>${esc(place.name)}<br>${weatherLabel(r)} · ${new Date(r.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</div></div><div class="flex between wrap"><span>Feels like ${Math.round(r.apparent_temperature)}°C</span><span>Humidity ${r.relative_humidity_2m}%</span><span>Wind ${r.wind_speed_10m} km/h</span></div><small>${place.gps?(place.accuracy>1000?'Approximate location · ':'')+'GPS ±'+place.accuracy+' m · ':''}${place.latitude}°, ${place.longitude}°</small><small>${error?'Last successful update':'Updated'} · ${new Date(r.at).toLocaleString()}</small></div>`:'')
  $('#cityMatches').innerHTML=results.map((x,i)=>B(x.name,'city:'+i,'item','MapPin')).join('')
  all('#weatherForm button, [data-do="gpsNow"], [data-do="refreshWeather"]').forEach(x=>x.disabled=busy)
 }
 function weatherDialog(){
- modal('Local weather',`<div class="col"><div id="weatherInfo" aria-live="polite"></div><div class="flex">${B('Use current location','gpsNow','primary grow','LocateFixed')}${weatherState.reading||localStorage.getItem(dataKey+'.location')?B('Refresh','refreshWeather','','RefreshCw'):''}</div><form id="weatherForm" class="flex"><input id="cityName" aria-label="Village or city" required minlength="2" maxlength="80" placeholder="Village, district or city"><button>Search</button></form><div id="cityMatches" class="list"></div><small><details><summary>Weather sources</summary>Open-Meteo estimates weather and haze from rounded coordinates. Fallback forecasts use wttr.in. GPS place names use Photon (© OpenStreetMap contributors) and BigDataCloud. Updates run every 5–15 minutes while visible.</details></small><a href="https://open-meteo.com/" rel="noopener" target="_blank" class="plain cyan">Open-Meteo</a> <a href="https://wttr.in" target="_blank" rel="noopener">wttr.in</a></div>`)
+ modal('Local weather',`<div class="col"><div id="weatherInfo" aria-live="polite"></div><div class="flex">${B('Use current location','gpsNow','primary grow','LocateFixed')}${weatherState.reading||localStorage.getItem(dataKey+'.location')?B('Refresh','refreshWeather','','RefreshCw'):''}</div><form id="weatherForm" class="flex"><input id="cityName" aria-label="Village or city" required minlength="2" maxlength="80" placeholder="Village, district or city"><button>Search</button></form><div id="cityMatches" class="list"></div><div class="flex between"><a id="googleWeather" href="https://www.google.com/search?q=weather" rel="noopener noreferrer" target="_blank" class="plain cyan">Google Weather ↗</a>${B('Save','weatherSave','primary','Check')}</div></div>`)
  $('#weatherForm').onsubmit=e=>{e.preventDefault();e.stopPropagation();requestWeather('search',$('#cityName').value.trim())};if(weatherState.place?.gps){
- $('#weatherForm').insertAdjacentHTML('beforebegin','<div class="flex"><input id="villageName" maxlength="75" placeholder="Your village name" aria-label="Your village name">'+B('Save village','village')+'</div><small>This label applies within 1.5 km of this GPS point. Saving keeps the rounded coordinates in this browser. Clear the name and save to reset.</small>')
+ $('#weatherForm').insertAdjacentHTML('beforebegin','<div class="flex"><input id="villageName" maxlength="75" placeholder="Your village name" aria-label="Your village name">'+'</div><small>This label applies within 1.5 km of this GPS point. Saving keeps the rounded coordinates in this browser. Clear the name and save to reset.</small>')
  $('#villageName').value=nearVillage(weatherState.place)
  const names=weatherState.place.names||[]
  if(names.length)$('#villageName').parentElement.insertAdjacentHTML('beforebegin','<small>Nearby place names · choose a label for this GPS point</small><div class="flex wrap">'+names.map((name,i)=>B(name,'nearName:'+i,'pill small')).join('')+'</div>')
@@ -3652,7 +3799,7 @@ function switchUser(user){
  if(account&&account.uid!==user?.uid)inbox.stopPush()
  if(db){db.close();db=null}
  if(pdfSrc){URL.revokeObjectURL(pdfSrc);pdfSrc=null}
- tool=0;quiz=null;pad=null;account=user;dataKey=user?'studyhub4.'+user.uid:'studyhub4';pdfKey=user?'studyhub4-files.'+user.uid:'studyhub4-files'
+ releaseSource();tool=0;quiz=null;pad=null;account=user;dataKey=user?'studyhub4.'+user.uid:'studyhub4';pdfKey=user?'studyhub4-files.'+user.uid:'studyhub4-files'
  photo=localStorage.getItem(dataKey+'.avatar')||'';profileWarning=''
  D=loadWorkspace()
  if(user)D.name=user.displayName||user.email?.split('@')[0].slice(0,15)||'Student'

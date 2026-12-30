@@ -1,4 +1,4 @@
-body[data-page] main .top.welcome .weather{background:color-mix(in srgb,var(--card) 40%,transparent)!important;backdrop-filter:blur(3px);text-shadow:none}
+body[data-page] main .top.welcome .weather{background:color-mix(in srgb,var(--card) 20%,transparent)!important;backdrop-filter:blur(3px);text-shadow:none}
 body[data-page] main .top.welcome[data-scene]:after{background:linear-gradient(90deg,var(--card),color-mix(in srgb,var(--card) 77%,transparent) 27%,transparent 55%,color-mix(in srgb,var(--card) 35%,transparent))}
 body[data-page] main .top[data-scene]:is([data-sun=rise],[data-sun=set])[data-condition=clear]:before{background-image:radial-gradient(circle at 60% 58%,#fff9d9 0 1.5%,#ffbc6288 3%,transparent 31%),var(--picture);filter:sepia(.25) saturate(1.4)}
 body[data-page] main .top[data-period=night]:not([data-condition=clear]):before{filter:brightness(.48) saturate(.8)}
@@ -247,3 +247,19 @@ body[data-page="12"].focused{background-color:#101e38!important;background-image
  .focused #timerPage #sceneButton span::before{content:"Background · ";font-weight:600}
  .focused #timerPage #sceneControl{top:1.1rem;left:1.1rem}
 }
+
+/* Note previews and the dedicated PDF reader */
+.noteReader{position:relative;min-width:0;isolation:isolate}
+body dialog.reader:not(.expanded)>.noteReader{flex:1 1 auto;min-height:0}
+body dialog.reader .noteReader>.inlinePages{height:100%}
+body dialog.reader.expanded>.noteReader{height:100%;width:100%}
+.noteReader :is(.inlinePages,.fullPages){position:relative;overflow:auto;overflow-anchor:none;padding-bottom:4rem}
+.noteReader :is(.inlinePages,.fullPages)>div[data-page]{width:var(--noteWidth,100%);max-width:none;flex:none;margin-inline:auto}
+.noteReader .pdfZoom{position:absolute;z-index:2;right:max(.65rem,env(safe-area-inset-right));bottom:max(.65rem,env(safe-area-inset-bottom));display:flex;align-items:center;gap:2px;padding:4px;border-radius:14px;background:#10213aed;box-shadow:0 3px 16px #07152740}
+body[data-page] .noteReader .pdfZoom button{display:grid;place-items:center;min-width:2.75rem;min-height:2.75rem;white-space:nowrap;color:#fff;background:transparent;box-shadow:none;border:none;padding:.45rem;font-size:.95rem;font-weight:600;border-radius:10px}
+body[data-page] .noteReader .pdfZoom button:is(:hover,:focus-visible){background:#ffffff26}
+body[data-page] .noteReader .pdfZoom button:disabled{opacity:.4}
+.noteReader .pdfZoom svg{width:1.25rem;height:1.25rem}
+body dialog #weatherForm{display:flex;align-items:center;flex-wrap:nowrap;gap:.6rem}
+body dialog #weatherForm #cityName{flex:1 1 0;width:0;min-width:0}
+body dialog #weatherForm button{flex:0 0 auto;white-space:nowrap;word-break:normal;overflow-wrap:normal;width:auto;min-width:max-content}
